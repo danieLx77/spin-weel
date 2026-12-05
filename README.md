@@ -20,7 +20,7 @@ npm run preview
 
 ## Modos
 
-A navegação superior oferece quatro opções que reutilizam as listas salvas:
+As quatro opções da barra superior reutilizam as listas salvas:
 
 - **Uma roleta:** todas as opções elegíveis têm a mesma chance.
 - **Roletas simultâneas:** até seis roletas com giros individuais ou em conjunto, com chances iguais por opção em cada roleta.
@@ -28,6 +28,34 @@ A navegação superior oferece quatro opções que reutilizam as listas salvas:
 - **Gerar equipes:** escolha a quantidade de equipes ou o máximo de pessoas por equipe. O resultado pode aparecer diretamente ou ser revelado com um giro por participante, incluindo o último. A distribuição é equilibrada, com diferença de no máximo uma pessoa entre equipes. “Parar após este giro” mantém as pessoas já distribuídas e identifica o resultado como incompleto.
 
 Equipes consideram todas as opções ativas, inclusive as já sorteadas na rodada, e ignoram os pesos. Cada participação entra uma única vez. Nomes iguais continuam sendo participações distintas. As equipes não alteram as opções, a rodada nem o histórico de giros. É possível copiar o resultado em texto; ele fica disponível até trocar de modo, de lista ou recarregar.
+
+## Modo Pokémon
+
+Abra **Modo Pokémon** na barra lateral. A dinâmica começa com dois jogadores, seis vagas por equipe e um inicial para o primeiro sorteio de cada jogador. Edite os nomes nos cartões das equipes, adicione jogadores e ajuste o tamanho em **Filtros e configurações**.
+
+- **Inicial** sorteia a geração e um dos tipos Planta, Fogo e Água habilitados. O resultado é o primeiro estágio do trio tradicional daquela geração.
+- **Normal** sorteia a geração e o tipo, carrega os candidatos compatíveis e gira a terceira roleta. Um Pokémon de dois tipos entra uma vez se qualquer um dos tipos corresponder. Cada candidato da terceira roleta tem a mesma chance.
+- Gire cada roleta separadamente ou use **Sortear automaticamente** para animar as etapas em sequência. Abra **Usar geração e tipo de outra roleta** para escolher a combinação nos seletores. Quando a combinação estiver vazia, reinicie a rodada ou ajuste os filtros para atualizar os candidatos.
+- Use **Adicionar à equipe** para confirmar e passar ao próximo jogador com vagas. Cada jogador pode remover membros, limpar sua equipe e compartilhar os resultados via **Copiar equipes**. Também é possível desfazer a última confirmação, consultar o histórico e reiniciar a dinâmica.
+- As equipes, o histórico, os filtros e as etapas já concluídas ficam salvos neste navegador. Recarregar durante um giro preserva a última etapa concluída.
+
+As gerações e os tipos ativos definem as duas primeiras roletas. Por padrão, a terceira usa apenas formas padrão. O modo Normal permite controlar lendários, míticos, Ultra Beasts, Paradoxos, formas regionais, outras formas e estágio evolutivo. Espécies de estágio único contam como primeiro e último estágio. O filtro de linha evolutiva bloqueia a família na equipe atual. Os bloqueios de repetição usam o número da Pokédex e abrangem todas as formas da mesma espécie. O modo Inicial usa apenas o trio da geração e também aplica as restrições de repetição e família.
+
+### Base de dados e atualização
+
+O catálogo estático versionado em `src/pokemon/catalog.json` acompanha o site. A geração padrão vem da espécie. Para variantes, vale a geração de estreia da forma. Os tipos e caminhos evolutivos seguem o recorte atual das gerações I a IX da PokéAPI, inclusive evoluções adicionadas depois da estreia da espécie. A lista segue introdução nacional e tipos atuais, sem recorte por disponibilidade em uma versão específica do jogo.
+
+O gerador usa as [tabelas oficiais da PokéAPI](https://github.com/PokeAPI/pokeapi/tree/master/data/v2/csv) para espécies, formas, tipos, gerações, evoluções, lendários e míticos. Os [27 iniciais](https://bulbapedia.bulbagarden.net/wiki/First_partner_Pok%C3%A9mon), as [Ultra Beasts](https://bulbapedia.bulbagarden.net/wiki/Ultra_Beast) e os [Pokémon Paradoxo](https://bulbapedia.bulbagarden.net/wiki/Paradox_Pok%C3%A9mon) usam listas complementares identificadas pelo número da Pokédex. Formas de batalha e cosméticas presentes nas tabelas são opcionais. Quando a PokéAPI não possui um sprite específico da forma, o cartão usa o sprite da espécie e indica essa condição no texto alternativo. Os sprites são carregados do [repositório de imagens da PokéAPI](https://github.com/PokeAPI/sprites) e podem ficar indisponíveis offline. O sorteio usa o catálogo local; após abrir o modo online e preparar o cache, pode funcionar offline.
+
+Para regenerar a base a partir das revisões fixadas, use Python 3.9+ com acesso à internet. Para atualizar para novas revisões, passe os SHAs de cada repositório e confira a cobertura das listas complementares antes de versionar o JSON.
+
+```sh
+python3 scripts/generate-pokemon.py
+# Opcional: python3 scripts/generate-pokemon.py --data-revision SHA_DADOS --sprites-revision SHA_SPRITES
+npm test
+BASE_PATH=/spin-weel/ npm run build
+BASE_PATH=/spin-weel/ npm run check:dist
+```
 
 ## Listas e sorteios
 

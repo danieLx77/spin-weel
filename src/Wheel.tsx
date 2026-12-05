@@ -13,6 +13,7 @@ export function Wheel(props: {
   reduced: boolean;
   duration: number;
   mystery: boolean;
+  hideLabels?: boolean;
   disabled: boolean;
   onSpin: () => void;
   register: (handle: WheelHandle) => void;
@@ -23,20 +24,23 @@ export function Wheel(props: {
   let angle = 0,
     busy = false;
   let previousMystery: boolean | undefined;
+  let previousHideLabels: boolean | undefined;
   let previousOptions: WheelOption[] | undefined;
   let finish: ((completed: boolean) => void) | undefined;
   let cancelSpin: (() => void) | undefined;
   createEffect(() => {
     const options = props.options;
     const mystery = props.mystery;
+    const hideLabels = props.hideLabels;
     if (
       !canvas ||
       busy ||
       (sameWheelAppearance(previousOptions, options) &&
-        mystery === previousMystery)
+        mystery === previousMystery && hideLabels === previousHideLabels)
     )
       return;
     previousMystery = mystery;
+    previousHideLabels = hideLabels;
     previousOptions = options;
     angle = 0;
     canvas.style.transform = "rotate(0deg)";
@@ -64,7 +68,7 @@ export function Wheel(props: {
       ctx.strokeStyle = "#ffffffa0";
       ctx.lineWidth = 2;
       ctx.stroke();
-      if (options.length <= 60 && slice >= 0.045) {
+      if (!hideLabels && options.length <= 60 && slice >= 0.045) {
         ctx.save();
         ctx.translate(500, 500);
         ctx.rotate(start + slice / 2);

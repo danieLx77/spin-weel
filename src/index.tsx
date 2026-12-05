@@ -8,6 +8,9 @@ import { optionPage, EDITOR_PAGE_SIZE } from "./render-state.mjs";
 import { render } from "solid-js/web";
 import {
   createSignal,
+  lazy,
+  Suspense,
+  ErrorBoundary,
   createEffect,
   createMemo,
   onCleanup,
@@ -83,7 +86,15 @@ const makeWheel = (name: string, labels: string[]): Wheel => {
 const defaults = () => [
   makeWheel("Minha roleta", Array.from({ length: 8 }, (_, index) => `Opção ${index + 1}`)),
 ];
+const PokemonMode = lazy(() => import("./pokemon/PokemonMode"));
 function App() {
+  const [pokemonMode, setPokemonMode] = createSignal(location.hash === "#pokemon");
+  let pokemonEntry!: HTMLButtonElement;
+  function changeExperience(open: boolean) {
+    setPokemonMode(open);
+    history.replaceState(null, "", location.pathname + location.search + (open ? "#pokemon" : ""));
+    if (!open) queueMicrotask(() => pokemonEntry.focus());
+  }
   let soundPreference = true;
   try {
     soundPreference = localStorage.getItem("volta:sound") !== "off";
@@ -480,6 +491,7 @@ function App() {
   onMount(() => {
     restoreDiagnostics();
     const openShare = () => {
+      setPokemonMode(location.hash === "#pokemon");
       try {
         const wheel = parseSharedWheel(location.hash);
         if (wheel) {
@@ -498,6 +510,7 @@ function App() {
     const change = () => setReduced(media.matches);
     media.addEventListener("change", change);
     const enter = (e: KeyboardEvent) => {
+      if (pokemonMode()) return;
       if (
         incoming() ||
         batchSummary() ||
@@ -933,7 +946,8 @@ function App() {
     return new Set(labels).size < labels.length;
   };
   return (
-    <div class="app-shell" classList={{ presentation: presentation() }} style={{ "--presentation-bg": presentationTheme().background, "--presentation-text": presentationTheme().text }}>
+    <>
+    <div class="app-shell" classList={{ presentation: presentation() }} style={{ display: pokemonMode() ? "none" : undefined, "--presentation-bg": presentationTheme().background, "--presentation-text": presentationTheme().text }}>
       <aside class="sidebar">
         <a class="brand" href="./" aria-label="Volta, início">
           <span class="brand-icon">
@@ -943,6 +957,9 @@ function App() {
         </a>
         <button class="new-button" onClick={create} disabled={spinning()}>
           <ActionIcon name="plus" /> Nova roleta
+        </button>
+        <button class="secondary-button pokemon-entry" ref={pokemonEntry} disabled={spinning()} onClick={() => changeExperience(true)}>
+          <WheelIcon /> Modo Pokémon
         </button>
         <div class="nav-heading">
           MINHAS ROLETAS{" "}
@@ -2202,6 +2219,19 @@ function App() {
         )}
       </Show>
     </div>
+    <Show when={pokemonMode()}>
+      <ErrorBoundary fallback={
+        <main class="pokemon-loading">
+          <p role="alert">O Modo Pokémon não pôde ser carregado. Verifique a conexão e recarregue a página.</p>
+          <button class="secondary-button" onClick={() => changeExperience(false)}>Voltar às roletas</button>
+        </main>
+      }>
+        <Suspense fallback={<main class="pokemon-loading"><p role="status">Carregando o Modo Pokémon…</p></main>}>
+          <PokemonMode close={() => changeExperience(false)} />
+        </Suspense>
+      </ErrorBoundary>
+    </Show>
+    </>
   );
 }
 render(() => <App />, document.getElementById("root")!);
