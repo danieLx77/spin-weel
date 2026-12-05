@@ -227,7 +227,9 @@ export default function PokemonMode(props: { close: () => void }) {
     if (!game().filters.generations.length) return "Selecione pelo menos uma geração nos filtros.";
     if (!availableTypes(game()).length) return mode() === "starter"
       ? "Selecione Planta, Fogo ou Água nos filtros para sortear um inicial."
-      : "Selecione pelo menos um tipo nos filtros.";
+      : game().filters.types.length
+        ? "Todos os tipos habilitados já saíram para esta equipe. Ajuste os filtros para continuar."
+        : "Selecione pelo menos um tipo nos filtros.";
     if (result()) return "Confirme o Pokémon para continuar.";
     if (empty()) return "Nenhum Pokémon elegível para esta combinação. Reinicie a rodada ou ajuste os filtros.";
     return `Gire a roleta de ${stepNames[step()!].toLowerCase()}.`;

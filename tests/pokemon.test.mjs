@@ -191,3 +191,19 @@ test("cada candidato tem um bilhete e o ponteiro termina no setor correspondente
     assert.ok(Math.abs(sector.end - sector.start - 1 / options.length) < 1e-12);
   }
 });
+
+test("modo Normal retira só o tipo sorteado da equipe atual após confirmar", () => {
+  const initial = setFilters(round(newGame(), 2, "water", "normal", "quagsire"), { uniqueDrawnType: true });
+  assert.ok(availableTypes(initial).includes("water"));
+  const confirmed = confirmResult(initial, "draw-type", date);
+  assert.ok(availableTypes(round(confirmed, 2, null)).includes("water"));
+  const ownTurn = restoreGame(JSON.stringify({ ...confirmed, currentId: "player-1" }));
+  assert.ok(!availableTypes(ownTurn).includes("water"));
+  assert.ok(availableTypes(ownTurn).includes("ground"));
+  assert.ok(availableTypes(round(ownTurn, null, null, "starter")).includes("water"));
+  assert.ok(availableTypes(round(undoResult(ownTurn), null, null)).includes("water"));
+  const legacy = JSON.parse(JSON.stringify(ownTurn));
+  delete legacy.filters.uniqueDrawnType;
+  delete legacy.players[0].team[0].drawnType;
+  assert.equal(restoreGame(JSON.stringify(legacy)).filters.uniqueDrawnType, false);
+});

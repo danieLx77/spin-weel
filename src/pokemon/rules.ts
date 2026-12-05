@@ -15,6 +15,7 @@ export const filterControls = [
   ["alternative", "Permitir formas alternativas"],
   ["uniqueTeam", "Impedir repetidos na mesma equipe"],
   ["uniqueAcrossTeams", "Impedir repetidos entre equipes"],
+  ["uniqueDrawnType", "Retirar tipos já sorteados na equipe (modo Normal)"],
   ["uniqueLine", "Impedir a mesma linha evolutiva na equipe"],
 ] as const;
 type FilterFlag = typeof filterControls[number][0];
@@ -31,7 +32,7 @@ export type Round = {
   type: PokemonType | null;
   result: string | null;
 };
-export type TeamMember = { drawId: string; pokemonId: string };
+export type TeamMember = { drawId: string; pokemonId: string; drawnType?: PokemonType };
 export type Player = { id: string; name: string; team: TeamMember[] };
 export type HistoryEntry = TeamMember & {
   playerId: string;
@@ -74,6 +75,7 @@ export function newGame(): Game {
       uniqueTeam: true,
       uniqueAcrossTeams: false,
       uniqueLine: false,
+      uniqueDrawnType: false,
     },
     round: newRound(),
     history: [],
@@ -94,7 +96,14 @@ export const complete = (game: Game) => game.players.every(({ team }) => team.le
 export const drawMode = (game: Game) => game.round.mode ?? (currentPlayer(game).team.length ? "normal" : "starter");
 
 export function availableTypes(game: Game) {
-  return game.filters.types.filter((type) => drawMode(game) === "normal" || starterTypes.includes(type));
+  const enabled = game.filters.types;
+  if (drawMode(game) === "starter") return enabled.filter((type) => starterTypes.includes(type));
+  if (!game.filters.uniqueDrawnType) return enabled;
+  const used = new Set(currentPlayer(game).team.map(({ pokemonId, drawnType }) => {
+    const pokemon = byPokemonId.get(pokemonId);
+    return drawnType ?? pokemon?.starter ?? pokemon?.types[0];
+  }));
+  return enabled.filter((type) => !used.has(type));
 }
 
 export function eligiblePokemon(game: Game, catalog: Pokemon[] = pokedex) {
@@ -155,9 +164,10 @@ export function resolveRound(game: Game): Game {
 export function confirmResult(game: Game, drawId: string, date: string): Game {
   const player = currentPlayer(game);
   const pokemonId = game.round.result;
-  if (!pokemonId || player.team.length >= game.teamSize ||
+  const drawnType = game.round.type;
+  if (!pokemonId || !drawnType || player.team.length >= game.teamSize ||
       !eligiblePokemon(game).some((p) => p.id === pokemonId)) return game;
-  const member = { drawId, pokemonId };
+  const member = { drawId, pokemonId, drawnType };
   const players = game.players.map((p) => p.id === player.id
     ? { ...p, team: [...p.team, member] }
     : p);
@@ -202,7 +212,9 @@ export function updateTeams(game: Game, players: Player[], teamSize = game.teamS
 export function restoreGame(raw: string | null): Game {
   if (raw === null) return newGame();
   const game = JSON.parse(raw) as Game;
-  const validMember = (m: TeamMember) => typeof m.drawId === "string" && byPokemonId.has(m.pokemonId);
+  if (game?.filters && game.filters.uniqueDrawnType === undefined) game.filters.uniqueDrawnType = false;
+  const validMember = (m: TeamMember) => typeof m.drawId === "string" && byPokemonId.has(m.pokemonId) &&
+    (m.drawnType === undefined || allTypes.includes(m.drawnType));
   if (game?.version !== 1 || !Array.isArray(game.players) || game.players.length < 2 ||
       !game.players.every((p) => typeof p.id === "string" && typeof p.name === "string" &&
         Array.isArray(p.team) && p.team.every(validMember)) ||

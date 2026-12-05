@@ -41,6 +41,8 @@ Abra **Modo Pokémon** na barra lateral. A dinâmica começa com dois jogadores,
 
 As gerações e os tipos ativos definem as duas primeiras roletas. Por padrão, a terceira usa apenas formas padrão. O modo Normal permite controlar lendários, míticos, Ultra Beasts, Paradoxos, formas regionais, outras formas e estágio evolutivo. Espécies de estágio único contam como primeiro e último estágio. O filtro de linha evolutiva bloqueia a família na equipe atual. Os bloqueios de repetição usam o número da Pokédex e abrangem todas as formas da mesma espécie. O modo Inicial usa apenas o trio da geração e também aplica as restrições de repetição e família.
 
+Em **Filtros e configurações**, a opção **Retirar tipos já sorteados na equipe (modo Normal)** retira da roleta o tipo usado para confirmar cada Pokémon da equipe atual. Para membros salvos antes dessa opção, vale o tipo do trio inicial ou o tipo principal da espécie.
+
 ### Base de dados e atualização
 
 O catálogo estático versionado em `src/pokemon/catalog.json` acompanha o site. A geração padrão vem da espécie. Para variantes, vale a geração de estreia da forma. Os tipos e caminhos evolutivos seguem o recorte atual das gerações I a IX da PokéAPI, inclusive evoluções adicionadas depois da estreia da espécie. A lista segue introdução nacional e tipos atuais, sem recorte por disponibilidade em uma versão específica do jogo.
