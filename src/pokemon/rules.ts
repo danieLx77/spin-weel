@@ -1,0 +1,238 @@
+import {
+  allTypes, byPokemonId, generations, pokedex, starterTypes, types,
+  type Pokemon, type PokemonType,
+} from "./catalog.ts";
+
+export const STORAGE_KEY = "volta:pokemon:v1";
+export const MAX_TEAM_SIZE = 30;
+
+export const filterControls = [
+  ["legendary", "Permitir lendários"],
+  ["mythical", "Permitir míticos"],
+  ["ultraBeast", "Permitir Ultra Beasts"],
+  ["paradox", "Permitir Pokémon Paradoxo"],
+  ["regional", "Permitir formas regionais"],
+  ["alternative", "Permitir formas alternativas"],
+  ["uniqueTeam", "Impedir repetidos na mesma equipe"],
+  ["uniqueAcrossTeams", "Impedir repetidos entre equipes"],
+  ["uniqueLine", "Impedir a mesma linha evolutiva na equipe"],
+] as const;
+type FilterFlag = typeof filterControls[number][0];
+export type Filters = Record<FilterFlag, boolean> & {
+  generations: number[];
+  types: PokemonType[];
+  stage: "all" | "first" | "last";
+};
+
+export type DrawMode = "starter" | "normal";
+export type Round = {
+  mode: DrawMode | null;
+  generation: number | null;
+  type: PokemonType | null;
+  result: string | null;
+};
+export type TeamMember = { drawId: string; pokemonId: string };
+export type Player = { id: string; name: string; team: TeamMember[] };
+export type HistoryEntry = TeamMember & {
+  playerId: string;
+  playerName: string;
+  date: string;
+};
+export type Game = {
+  version: 1;
+  players: Player[];
+  currentId: string;
+  teamSize: number;
+  filters: Filters;
+  round: Round;
+  history: HistoryEntry[];
+};
+
+export const newRound = (mode: Round["mode"] = null): Round => ({
+  mode, generation: null, type: null, result: null,
+});
+
+export function newGame(): Game {
+  return {
+    version: 1,
+    players: [
+      { id: "player-1", name: "Jogador 1", team: [] },
+      { id: "player-2", name: "Jogador 2", team: [] },
+    ],
+    currentId: "player-1",
+    teamSize: 6,
+    filters: {
+      generations: generations.map(({ id }) => id),
+      types: [...allTypes],
+      stage: "all",
+      legendary: true,
+      mythical: true,
+      ultraBeast: true,
+      paradox: true,
+      regional: false,
+      alternative: false,
+      uniqueTeam: true,
+      uniqueAcrossTeams: false,
+      uniqueLine: false,
+    },
+    round: newRound(),
+    history: [],
+  };
+}
+
+export function nextPlayerId(players: Player[], afterId: string, limit: number) {
+  const index = players.findIndex(({ id }) => id === afterId);
+  for (let step = 1; step <= players.length; step++) {
+    const player = players[(index + step) % players.length];
+    if (player.team.length < limit) return player.id;
+  }
+  return players[index]?.id ?? players[0].id;
+}
+
+export const currentPlayer = (game: Game) => game.players.find(({ id }) => id === game.currentId)!;
+export const complete = (game: Game) => game.players.every(({ team }) => team.length >= game.teamSize);
+export const drawMode = (game: Game) => game.round.mode ?? (currentPlayer(game).team.length ? "normal" : "starter");
+
+export function availableTypes(game: Game) {
+  return game.filters.types.filter((type) => drawMode(game) === "normal" || starterTypes.includes(type));
+}
+
+export function eligiblePokemon(game: Game, catalog: Pokemon[] = pokedex) {
+  const { filters, round } = game;
+  const { generation, type } = round;
+  if (!generation || !type || !filters.generations.includes(generation) || !availableTypes(game).includes(type)) {
+    return [];
+  }
+  const teamDex = new Set<number>();
+  const otherDex = new Set<number>();
+  const teamLines = new Set<number>();
+  for (const player of game.players) {
+    for (const member of player.team) {
+      const pokemon = byPokemonId.get(member.pokemonId);
+      if (!pokemon) continue;
+      if (player.id === game.currentId) {
+        teamDex.add(pokemon.dex);
+        teamLines.add(pokemon.line);
+      } else {
+        otherDex.add(pokemon.dex);
+      }
+    }
+  }
+  return catalog.filter((p) => {
+    if (p.generation !== generation || !p.types.includes(type)) return false;
+    if (filters.uniqueTeam && teamDex.has(p.dex)) return false;
+    if (filters.uniqueAcrossTeams && otherDex.has(p.dex)) return false;
+    if (filters.uniqueLine && teamLines.has(p.line)) return false;
+    if (drawMode(game) === "starter") return p.starter === type;
+    return (filters.legendary || !p.legendary)
+      && (filters.mythical || !p.mythical)
+      && (filters.ultraBeast || !p.ultraBeast)
+      && (filters.paradox || !p.paradox)
+      && (filters.regional || p.form !== "regional")
+      && (filters.alternative || p.form !== "alternative")
+      && (filters.stage !== "first" || p.stage === 1)
+      && (filters.stage !== "last" || p.final);
+  });
+}
+
+export function resolveRound(game: Game): Game {
+  const { round, filters } = game;
+  if (round.generation === null) return game;
+  if (!filters.generations.includes(round.generation)) {
+    return { ...game, round: newRound(round.mode) };
+  }
+  if (round.type === null) return game;
+  if (!availableTypes(game).includes(round.type)) {
+    return { ...game, round: { ...round, type: null, result: null } };
+  }
+  const eligible = eligiblePokemon(game);
+  const result = drawMode(game) === "starter"
+    ? eligible[0]?.id ?? null
+    : eligible.some((pokemon) => pokemon.id === round.result) ? round.result : null;
+  return { ...game, round: { ...round, result } };
+}
+
+export function confirmResult(game: Game, drawId: string, date: string): Game {
+  const player = currentPlayer(game);
+  const pokemonId = game.round.result;
+  if (!pokemonId || player.team.length >= game.teamSize ||
+      !eligiblePokemon(game).some((p) => p.id === pokemonId)) return game;
+  const member = { drawId, pokemonId };
+  const players = game.players.map((p) => p.id === player.id
+    ? { ...p, team: [...p.team, member] }
+    : p);
+  return {
+    ...game,
+    players,
+    currentId: nextPlayerId(players, player.id, game.teamSize),
+    round: newRound(),
+    history: [...game.history, { ...member, playerId: player.id, playerName: player.name, date }],
+  };
+}
+
+export function undoResult(game: Game): Game {
+  const last = game.history.at(-1);
+  if (!last) return game;
+  const players = game.players.map((p) => p.id === last.playerId
+    ? { ...p, team: p.team.filter(({ drawId }) => drawId !== last.drawId) }
+    : p);
+  const player = players.find(({ id }) => id === last.playerId);
+  return {
+    ...game,
+    players,
+    currentId: player && player.team.length < game.teamSize ? player.id : game.currentId,
+    history: game.history.slice(0, -1),
+    round: newRound(),
+  };
+}
+
+export function updateTeams(game: Game, players: Player[], teamSize = game.teamSize): Game {
+  const active = players.find(({ id }) => id === game.currentId);
+  return {
+    ...game,
+    players,
+    teamSize,
+    currentId: active && active.team.length < teamSize
+      ? active.id
+      : nextPlayerId(players, game.currentId, teamSize),
+    round: newRound(),
+  };
+}
+
+export function restoreGame(raw: string | null): Game {
+  if (raw === null) return newGame();
+  const game = JSON.parse(raw) as Game;
+  const validMember = (m: TeamMember) => typeof m.drawId === "string" && byPokemonId.has(m.pokemonId);
+  if (game?.version !== 1 || !Array.isArray(game.players) || game.players.length < 2 ||
+      !game.players.every((p) => typeof p.id === "string" && typeof p.name === "string" &&
+        Array.isArray(p.team) && p.team.every(validMember)) ||
+      new Set(game.players.map(({ id }) => id)).size !== game.players.length ||
+      !game.players.some(({ id }) => id === game.currentId) ||
+      !Number.isInteger(game.teamSize) || game.teamSize < 1 || game.teamSize > MAX_TEAM_SIZE ||
+      game.players.some(({ team }) => team.length > game.teamSize) ||
+      !Array.isArray(game.history) || !game.history.every((entry) => validMember(entry) &&
+        typeof entry.playerId === "string" && typeof entry.playerName === "string" &&
+        Number.isFinite(Date.parse(entry.date))) ||
+      !game.filters || !filterControls.every(([key]) => typeof game.filters[key] === "boolean") ||
+      !Array.isArray(game.filters.generations) || !game.filters.generations.every(
+        (id) => generations.some((generation) => generation.id === id)) ||
+      !Array.isArray(game.filters.types) || !game.filters.types.every((type) => allTypes.includes(type)) ||
+      !["all", "first", "last"].includes(game.filters.stage) ||
+      !game.round || ![null, "starter", "normal"].includes(game.round.mode) ||
+      (game.round.generation !== null && !game.filters.generations.includes(game.round.generation)) ||
+      (game.round.type !== null && (!game.round.generation || !availableTypes(game).includes(game.round.type))) ||
+      (game.round.result !== null && !eligiblePokemon(game).some((p) => p.id === game.round.result))) {
+    throw new Error("O progresso do Modo Pokémon não pôde ser lido.");
+  }
+  return game;
+}
+
+export function teamsText(game: Game) {
+  return game.players.map((player) => {
+    const team = player.team.map(({ pokemonId }) => {
+      const p = byPokemonId.get(pokemonId)!;
+      return `- #${String(p.dex).padStart(4, "0")} ${p.name} · ${generations[p.generation - 1].name} · ${p.types.map((type) => types[type].name).join(" / ")}`;
+    });
+    return [player.name, ...team].join("\n");
+  }).join("\n\n");
+}
