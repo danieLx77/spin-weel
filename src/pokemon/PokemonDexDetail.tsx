@@ -1,7 +1,7 @@
 import { createMemo, For, Show } from "solid-js";
 import { byPokemonId, generations, types, type Pokemon } from "./catalog";
 import { defensiveProfile, dexNumber, evolutionOf, formsOf, getBaseStats, getBST, multiplierOrder,
-  speciesOf, statNames, type DexDetails, type LocalizedName } from "./dex-data";
+  speciesOf, statNames, BASE_STAT_SCALE, type DexDetails, type LocalizedName } from "./dex-data";
 import { evolutionLabels, formatVersion } from "./dex-evolution";
 import { PokemonImage, TypeTag } from "./PokemonCard";
 
@@ -100,7 +100,7 @@ export function PokemonDexDetail(props: {
           <For each={statNames}>{(name, index) => (
             <div>
               <dt>{name}</dt>
-              <dd><span class="dex-meter" aria-hidden="true"><span style={{ width: `${attributes()[index()] / 255 * 100}%` }} /></span>
+              <dd><span class="dex-meter" aria-hidden="true"><span style={{ width: `${attributes()[index()] / BASE_STAT_SCALE * 100}%` }} /></span>
                 <strong>{attributes()[index()]}</strong></dd>
             </div>
           )}</For>

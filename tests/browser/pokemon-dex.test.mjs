@@ -148,6 +148,7 @@ test("captura pendente, consulta do resultado, equipe e lista de candidatos pres
   await result(page).waitFor();
   await preparePhoto(page.locator(".pk-reveal"));
   await photo(page.locator(".pk-reveal"), "pokedex-resultado.png");
+  await result(page).click({ trial: true });
   const scrollBefore = await page.evaluate(() => window.scrollY);
   await result(page).click();
   await heading(page, "Bulbasaur").waitFor();

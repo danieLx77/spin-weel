@@ -73,4 +73,6 @@ assert.ok(
 );
 assert.ok(optional.some((path) => path.includes("Diagnostics")));
 assert.ok(optional.some((path) => /\/dex-details-.+\.json$/.test(path)));
-assert.ok(!core.some((path) => /PokemonDex|dex-details/.test(path)));
+assert.ok(optional.some((path) => /\/PokemonTeamAnalysis-.+\.js$/.test(path)));
+assert.ok(optional.some((path) => /\/PokemonTeamAnalysis-.+\.css$/.test(path)));
+assert.ok(!core.some((path) => /PokemonDex|dex-details|PokemonTeamAnalysis/.test(path)));

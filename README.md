@@ -108,6 +108,20 @@ A ficha mostra dimensões, categoria, habilidades comuns e ocultas, arte ou spri
 
 A efetividade defensiva usa a tabela de tipos da **Geração IX**. Para um Pokémon de dois tipos, a ficha multiplica os dois fatores e agrupa os 18 tipos atacantes, de ×4 a ×0. O cálculo usa somente os tipos. As relações evolutivas ligam as formas correspondentes e mostram versões e condições registradas na fonte. Variantes cosméticas sem caminho próprio podem consultar o da forma padrão. Condições especiais que a fonte não descreve em linguagem natural aparecem sinalizadas. As regras apresentadas na ficha são de evolução nos jogos.
 
+### Análise de equipe
+
+Use **Analisar equipe** no cartão de qualquer jogador, inclusive após completar a dinâmica. O painel usa apenas os Pokémon confirmados nas equipes atuais. Remoções, trocas, desfazer e recuperação da partida refletem no cálculo. A Pokédex abre sobre o painel e devolve o foco à ficha, tabela ou destaque consultado, preservando a aba e a comparação.
+
+O **BST total** soma os seis atributos base de cada membro. O **BST médio** divide o total pela quantidade de Pokémon presentes. Os gráficos usam médias dos atributos entre 0 e 255, na mesma escala da Pokédex. É possível expandir cada atributo para ver a soma, os extremos e os Pokémon com o maior valor. Empates incluem todos os membros com o mesmo valor. Formas alternativas usam seus próprios atributos e a geração de introdução registrada no catálogo.
+
+Um Pokémon de tipo duplo contribui para os dois tipos. Cada percentual usa o número de membros como denominador, então os percentuais dos tipos podem somar mais de 100%. A distribuição por geração conta cada membro uma vez.
+
+A **matriz defensiva** calcula a efetividade de cada um dos 18 tipos atacantes contra cada Pokémon pela tabela da Geração IX. A aba Defesa destaca fraquezas de dois ou mais membros e identifica resistências e imunidades. Habilidades, itens, clima, terreno, movimentos e Terastalização ficam fora do cálculo. A **cobertura teórica por STAB** considera os tipos dos membros contra um tipo defensor de cada vez. Ela indica onde existe um tipo de ataque super-efetivo potencial, sem presumir movimentos conhecidos.
+
+A **comparação** permite escolher duas equipes e apresenta tamanho, BST, médias, tipos, gerações, defesa e cobertura teórica. Em equipes de tamanhos diferentes, o BST total reflete também a quantidade de Pokémon. As médias comparam os atributos por membro. Equipes vazias não recebem barras de atributos ou valores de média.
+
+Os cálculos de `team-analysis.ts` reutilizam os índices de `dex-data.ts`, e a interface de `PokemonTeamAnalysis.tsx` carrega ao abrir o painel. As análises são derivadas do elenco em memória. O progresso salvo, as regras de sorteio e o histórico continuam usando os mesmos formatos. Abra o painel online uma vez para preparar os recursos offline. Sprites e fichas completas seguem o cache da Pokédex.
+
 ### Base de dados e atualização
 
 O catálogo estático versionado em `src/pokemon/catalog.json` acompanha o site. A geração padrão vem da espécie. Para variantes, vale a geração de estreia da forma. Os tipos e caminhos evolutivos seguem o recorte atual das gerações I a IX da PokéAPI, inclusive evoluções adicionadas depois da estreia da espécie. A lista segue introdução nacional e tipos atuais, sem recorte por disponibilidade em uma versão específica do jogo.

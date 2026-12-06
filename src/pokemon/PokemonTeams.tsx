@@ -23,6 +23,7 @@ export function PokemonTeams(props: {
   resetTeam: (player: Player) => void;
   resetGame: () => void;
   undo: () => void;
+  analyze: (player: Player, opener: HTMLButtonElement) => void;
   openDex: (pokemon: Pokemon, opener: HTMLButtonElement) => void;
 }) {
   const [copyStatus, setCopyStatus] = createSignal("");
@@ -86,6 +87,8 @@ export function PokemonTeams(props: {
                 open={(item, opener) => props.openPower(player.id, item, opener)} />
             </Show>
             <div class="pk-actions">
+              <button class="secondary-button" type="button" aria-haspopup="dialog" aria-label={`Analisar equipe de ${player.name}`}
+                onClick={(event) => props.analyze(player, event.currentTarget)}>Analisar equipe</button>
               <button class="text-button" disabled={props.membersLocked || !player.team.length} onClick={() => props.resetTeam(player)}>Limpar equipe</button>
               <Show when={props.game.players.length > 2}>
                 <button class="text-button pk-remove" disabled={props.rosterLocked} onClick={() => props.remove(player.id)}>Remover jogador</button>

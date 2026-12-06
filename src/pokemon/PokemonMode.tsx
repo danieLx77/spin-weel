@@ -38,6 +38,7 @@ import { PokemonReveal } from "./PokemonReveal";
 import "./pokemon.css";
 
 const generationColors = optionColors(generations.length);
+const PokemonTeamAnalysis = lazy(() => import("./PokemonTeamAnalysis"));
 const PokemonDex = lazy(() => import("./PokemonDex"));
 
 function PokemonWheel(props: {
@@ -193,6 +194,21 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
   const [game, setGame] = createSignal(initial);
   const [busy, setBusy] = createSignal(false);
   const [notice, setNotice] = createSignal("");
+  const [analysisId, setAnalysisId] = createSignal<string>();
+  const analyzedPlayer = createMemo(() => game().players.find(({ id }) => id === analysisId()));
+  let analysisDialog!: HTMLDialogElement;
+  let analysisOpener: HTMLButtonElement | undefined;
+  function openAnalysis(player: Player, opener: HTMLButtonElement) {
+    analysisOpener = opener;
+    setAnalysisId(player.id);
+    analysisDialog.showModal();
+    analysisDialog.scrollTop = 0;
+  }
+  function closeAnalysis() {
+    setAnalysisId(undefined);
+    analysisOpener?.focus({ preventScroll: true });
+    analysisOpener = undefined;
+  }
   const [dexRequest, setDexRequest] = createSignal<DexRequest>();
   let dexDialog!: HTMLDialogElement;
   let dexOpener: HTMLButtonElement | undefined;
@@ -314,7 +330,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
     });
     if (newResult && animate) queueMicrotask(() => {
       const anchor = revealAnchor;
-      if (!disposed && !dexDialog.open && result()?.id === next.round.result && anchor &&
+      if (!disposed && !dexDialog.open && !analysisDialog.open && result()?.id === next.round.result && anchor &&
           anchor.getBoundingClientRect().bottom > window.innerHeight) {
         anchor.scrollIntoView({ block: "nearest" });
       }
@@ -698,7 +714,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
         membersLocked={editLocked() || !!challenge()?.settings.forced}
         undoDisabled={(!!challenge() && (!!result() || !!draft() || protectedRound())) || !!powerUndoReason(game())}
         resetDisabled={busy() || !!operation() || (!!challenge() && capturing())} openDex={openDexEntry}
-        openPower={beginPower} animationBusy={animationBusy()} add={() => {
+        openPower={beginPower} animationBusy={animationBusy()} analyze={openAnalysis} add={() => {
         const labels = new Set(game().players.map(({ name }) => name));
         let number = game().players.length + 1;
         while (labels.has(`Jogador ${number}`)) number++;
@@ -722,6 +738,21 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
         select={(id) => { const active = operation(); if (active) update(selectPower(game(), active.id, id)); }}
         setTrade={(key, id) => { const active = operation(); if (active) update(setTradeSelection(game(), active.id, key, id)); }}
         openDex={openDexEntry} closed={closePower} />
+      <dialog ref={analysisDialog} class="pk-dex pk-analysis-dialog" aria-labelledby="analysis-title" onClose={closeAnalysis}>
+        <header class="dex-shell-header">
+          <h2 id="analysis-title">Análise de equipe<Show when={analyzedPlayer()}> · {analyzedPlayer()?.name}</Show></h2>
+          <button class="secondary-button" autofocus onClick={() => analysisDialog.close()}>Fechar análise</button>
+        </header>
+        <Show when={analysisId()}>
+          <ErrorBoundary fallback={<p class="dex-shell-message" role="alert">Análise indisponível. Abra o painel com conexão para preparar o acesso offline.</p>}>
+            <Suspense fallback={<p class="dex-shell-message" role="status">Calculando a análise…</p>}>
+              <Show when={analyzedPlayer()} fallback={<p class="dex-shell-message">Esta equipe foi removida da dinâmica.</p>}>{(player) => (
+                <PokemonTeamAnalysis player={player()} players={game().players} capacity={game().teamSize} openDex={openDexEntry} />
+              )}</Show>
+            </Suspense>
+          </ErrorBoundary>
+        </Show>
+      </dialog>
       <dialog ref={dexDialog} class="pk-dex" aria-labelledby="dex-title" onClose={closeDex}>
         <header class="dex-shell-header">
           <h2 id="dex-title"><BallMark theme="poke" />Pokédex</h2>
