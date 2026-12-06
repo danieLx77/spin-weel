@@ -7,6 +7,8 @@ import {
 import { isChallengeId, isChallengeSettings, type ChallengeId, type ChallengeSettings } from "./challenge-config.ts";
 import type { ChallengeProgress, Combination, SharedRound } from "./challenge-state.ts";
 
+import { powerIdentity } from "./power-state.ts";
+
 type RandomIndex = (length: number) => number;
 const catalogByPair = new Map<string, Pokemon[]>();
 const pairKey = (generation: number, type: PokemonType) => `${generation}:${type}`;
@@ -116,9 +118,11 @@ function mirrorPlayers(game: Game) {
 }
 
 function poolFor(game: Game, player: Player, mode: DrawMode, pair: Combination) {
-  const pool = filterFor(game, player, mode, pair);
-  const state = game.challenge!;
-  if (!pool.length || !state.settings.mirror) return pool;
+  const pool = game.challenge ? filterFor(game, player, mode, pair)
+    : eligiblePokemon({ ...game, currentId: player.id, round: { ...newRound(mode), ...pair } },
+      catalogByPair.get(pairKey(pair.generation, pair.type)) ?? []);
+  const state = game.challenge;
+  if (!pool.length || !state?.settings.mirror) return pool;
   const others = mirrorPlayers(game).filter(({ id }) => id !== player.id);
   const pools = others.map((other) => filterFor(game, other, mode, pair));
   if (pools.some((other) => !other.length)) return [];
@@ -162,10 +166,32 @@ export function turnMode(game: Game): DrawMode {
   return opening && playableCombinations(game, "starter").length ? "starter" : "normal";
 }
 
+function withoutVeto(game: Game, pool: Pokemon[]) {
+  const veto = game.round.powers?.veto;
+  const pokemon = veto && byPokemonId.get(veto);
+  return pokemon ? pool.filter((entry) => powerIdentity(game, entry) !== powerIdentity(game, pokemon)) : pool;
+}
+
+export function canReceiveTrade(game: Game, player: Player, member: Player["team"][number]) {
+  const pokemon = byPokemonId.get(member.pokemonId);
+  if (!pokemon) return false;
+  const drawn = member.drawnType ?? pokemon.types[0];
+  const type = game.challenge?.types[player.id] ?? drawn;
+  const team = { ...player, team: player.team.filter(({ drawId }) => drawId !== member.drawId) };
+  const projected = {
+    ...game, currentId: player.id,
+    players: game.players.map((entry) => entry.id === player.id ? team : entry),
+    round: { ...newRound("normal"), generation: pokemon.generation, type },
+  };
+  if (!availableTypes(projected).includes(drawn)) return false;
+  return poolFor({ ...projected, filters: { ...projected.filters, uniqueDrawnType: false } }, team, "normal", { generation: pokemon.generation, type })
+    .some(({ id }) => id === pokemon.id);
+}
+
 export function turnOptions(game: Game) {
   const mode = turnMode(game);
   if (!game.challenge) return {
-    mode, generations: game.filters.generations, types: availableTypes(game), candidates: eligiblePokemon(game),
+    mode, generations: game.filters.generations, types: availableTypes(game), candidates: withoutVeto(game, eligiblePokemon(game)),
     fixedGeneration: undefined, fixedType: undefined,
   };
   const player = recipient(game);
@@ -176,7 +202,7 @@ export function turnOptions(game: Game) {
   return {
     mode, generations: [...new Set(combinations.map((pair) => pair.generation))],
     types: [...new Set(combinations.filter((pair) => !generation || pair.generation === generation).map((pair) => pair.type))],
-    candidates: player && generation && type ? poolFor(game, player, mode, { generation, type }) : [],
+    candidates: player && generation && type ? withoutVeto(game, poolFor(game, player, mode, { generation, type })) : [],
     fixedGeneration: shared?.generation ?? (player && game.challenge.generations[player.id]),
     fixedType: shared?.type ?? (player && game.challenge.types[player.id]),
   };
@@ -269,7 +295,7 @@ export function confirmTurn(game: Game, drawId: string, date: string): Game {
   const { generation, type, result, draft } = game.round;
   if (!player || !generation || !type || !result || player.team.length >= game.teamSize ||
       !turnOptions(game).candidates.some(({ id }) => id === result) ||
-      (draftSize(game) > 0 && (!draft?.includes(result) || game.round.choice !== result))) return game;
+      (draftSize(game) > 0 && (!game.round.powers?.master && (!draft?.includes(result) || game.round.choice !== result)))) return game;
   const member = { drawId, pokemonId: result, drawnType: type };
   const players = game.players.map((entry) => entry.id === player.id ? { ...entry, team: [...entry.team, member] } : entry);
   let mirror = state.mirror;
@@ -418,7 +444,7 @@ function validHistoricalRound(round: Round | undefined) {
   return !!round && [null, "starter", "normal"].includes(round.mode) &&
     Number.isInteger(round.generation) && allTypes.includes(round.type!) &&
     typeof round.result === "string" && byPokemonId.has(round.result) &&
-    (round.draft === undefined || (Array.isArray(round.draft) && round.draft.includes(round.result) &&
+    (round.draft === undefined || (Array.isArray(round.draft) && (round.powers?.master || round.draft.includes(round.result)) &&
       round.choice === round.result && round.draft.every((id) => byPokemonId.has(id))));
 }
 
@@ -448,9 +474,9 @@ export function restoreChallengeGame(raw: string | null): Game {
           round.draft.length !== Math.min(size, draftGroups(choices, (pokemon) => draftIdentity(game, pokemon)).size) ||
           new Set(round.draft).size !== round.draft.length || !round.draft.every((id) => pool.has(id)) ||
           new Set(round.draft.map((id) => draftIdentity(game, byPokemonId.get(id)!))).size !== round.draft.length ||
-          (round.choice !== undefined && !round.draft.includes(round.choice)) ||
+          (round.choice !== undefined && !round.powers?.master && !round.draft.includes(round.choice)) ||
           (round.result !== null && round.result !== round.choice)) return false;
-    } else if (round.choice !== undefined || (round.result !== null && draftSize(game))) return false;
+    } else if (round.choice !== undefined || (round.result !== null && draftSize(game) && !round.powers?.master)) return false;
     if (game.history.some(({ pokemonId, challenge: entry }) => !entry || entry.mode !== challenge.id ||
         typeof entry.actorId !== "string" || typeof entry.actorName !== "string" || !allTypes.includes(entry.type) ||
         !Number.isInteger(entry.generation) || !Number.isInteger(entry.roundId) ||

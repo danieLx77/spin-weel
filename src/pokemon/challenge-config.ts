@@ -1,5 +1,7 @@
 import { allTypes, generations, type PokemonType } from "./catalog.ts";
 
+import { validPowerConfig, type PowerConfig } from "./power-state.ts";
+
 export const challenges = {
   classic: { name: "Clássico", icon: "◉", description: "Sorteie iniciais e Pokémon pelas regras habituais." },
   draft: { name: "Draft", icon: "▦", description: "Sorteie candidatos diferentes e escolha um nas rodadas normais." },
@@ -69,14 +71,14 @@ export function isChallengeSettings(value: unknown): value is ChallengeSettings 
     isMap(v.generationChoices, (entry) => generations.some(({ id }) => id === entry));
 }
 
-export type ChallengePreset = { id: string; name: string; settings: ChallengeSettings };
+export type ChallengePreset = { id: string; name: string; settings: ChallengeSettings; powers?: PowerConfig };
 export const PRESET_KEY = "volta:pokemon:challenge-presets:v1";
 
 export function readPresets(raw: string | null): ChallengePreset[] {
   const presets: unknown = JSON.parse(raw ?? "[]");
   if (!Array.isArray(presets) || !presets.every((preset) => preset && typeof preset.id === "string" &&
       typeof preset.name === "string" && !!preset.name.trim() && preset.name.length <= 60 &&
-      isChallengeSettings(preset.settings)) || new Set(presets.map(({ id }) => id)).size !== presets.length) {
+      isChallengeSettings(preset.settings) && (preset.powers === undefined || validPowerConfig(preset.powers))) || new Set(presets.map(({ id }) => id)).size !== presets.length) {
     throw new Error("Os presets salvos não puderam ser lidos.");
   }
   return presets;

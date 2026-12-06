@@ -3,6 +3,7 @@ import {
   type Pokemon, type PokemonType,
 } from "./catalog.ts";
 
+import type { PowerState, RoundPowers } from "./power-state.ts";
 import type { ChallengeHistory, ChallengeProgress } from "./challenge-state.ts";
 
 export const STORAGE_KEY = "volta:pokemon:v1";
@@ -35,6 +36,7 @@ export type Round = {
   result: string | null;
   draft?: string[];
   choice?: string;
+  powers?: RoundPowers;
 };
 export type TeamMember = { drawId: string; pokemonId: string; drawnType?: PokemonType };
 export type Player = { id: string; name: string; team: TeamMember[] };
@@ -43,6 +45,7 @@ export type HistoryEntry = TeamMember & {
   playerName: string;
   date: string;
   challenge?: ChallengeHistory;
+  poweredRound?: Round;
 };
 export type Game = {
   version: 1;
@@ -53,6 +56,7 @@ export type Game = {
   round: Round;
   history: HistoryEntry[];
   challenge?: ChallengeProgress;
+  powers?: PowerState;
 };
 
 export const newRound = (mode: Round["mode"] = null): Round => ({
