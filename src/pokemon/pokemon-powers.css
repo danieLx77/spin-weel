@@ -1,0 +1,40 @@
+.pk-item-icon { width: 26px; height: 26px; flex: 0 0 26px; color: #302d48; vertical-align: middle; }
+.pk-item-icon[data-item="great"] { --item-fill: #69a4ec; --item-accent: #be3e67; }
+.pk-item-icon[data-item="master"] { --item-fill: #ab8cd7; --item-accent: #ffb1cd; }
+.pk-power-fields,.pk-power-body,.pk-inventory ul { display: grid; gap: 10px; min-width: 0; align-items: start; }
+.pk-power-fields > button,.pk-power-body > button { justify-self: start; }
+.pk-power-allowances,.pk-power-cards,.pk-power-selection {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,215px),1fr));
+  gap: 8px;
+}
+.pk-power-allowance,.pk-inventory li,.pk-power-cards article {
+  border: 1px solid #dedbe8;
+  border-radius: 9px;
+  background: #fffeff;
+  padding: 10px;
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pk-power-allowance label,.pk-item-line { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: .9rem; }
+.pk-power-allowance input[type="number"] { width: 5rem; }
+.pk-power-allowance p,.pk-inventory p,.pk-power-history li { font-size: .86rem; }
+.pk-inventory { margin-top: 10px; }
+.pk-inventory ul,.pk-power-history ol { padding: 0; list-style: none; }
+.pk-inventory li > button { justify-self: start; }
+.pk-inventory li.pk-item-ready { border-left: 3px solid #7660ad; }
+.pk-power-dialog { width: min(100% - 20px, 780px); max-height: min(90dvh, 850px); }
+.pk-power-body { padding: clamp(12px,3vw,24px); }
+.pk-power-body label { display: grid; gap: 4px; }
+.pk-power-search { max-width: 26rem; }
+.pk-power-body :is(input,select) { width: 100%; min-width: 0; }
+.pk-power-cards .pk-power-picked { border-color: #72569a; box-shadow: inset 0 0 0 1px #72569a; background: #f7f1fe; }
+.pk-power-history li { padding: 7px 0; overflow-wrap: anywhere; }
+.pk-power-history li + li { border-top: 1px solid #e9e5f0; }
+.pk-power-feedback { padding: 7px 10px; background: #f3edf9; border-left: 3px solid #72569a; }
+@media (prefers-reduced-motion: no-preference) {
+  .pk-power-feedback { animation: pk-item-used .24s ease-out; }
+  @keyframes pk-item-used { from { opacity: .65; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+}

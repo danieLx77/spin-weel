@@ -3,10 +3,15 @@ import { byPokemonId, generations, types, type Pokemon } from "./catalog";
 import { complete, teamsText, type Game, type Player } from "./rules";
 import { challenges } from "./challenge-config";
 import { PokemonCard } from "./PokemonCard";
+import { PlayerInventory, PowerHistory } from "./PokemonPowers";
+import { powerUndoReason } from "./power-rules";
+import type { Item } from "./power-state";
 
 export function PokemonTeams(props: {
   game: Game;
   busy: boolean;
+  animationBusy: boolean;
+  openPower: (player: string, item: Item, opener: HTMLButtonElement) => void;
   rosterLocked: boolean;
   membersLocked: boolean;
   undoDisabled: boolean;
@@ -76,6 +81,10 @@ export function PokemonTeams(props: {
                 </li>
               )}</For>
             </ul>
+            <Show when={props.game.powers?.config.enabled}>
+              <PlayerInventory game={props.game} player={player} disabled={props.animationBusy}
+                open={(item, opener) => props.openPower(player.id, item, opener)} />
+            </Show>
             <div class="pk-actions">
               <button class="text-button" disabled={props.membersLocked || !player.team.length} onClick={() => props.resetTeam(player)}>Limpar equipe</button>
               <Show when={props.game.players.length > 2}>
@@ -89,6 +98,8 @@ export function PokemonTeams(props: {
         <button class="secondary-button" disabled={props.busy || props.undoDisabled || !props.game.history.length} onClick={props.undo}>Desfazer última confirmação</button>
         <button class="secondary-button danger" disabled={props.resetDisabled} onClick={props.resetGame}>Reiniciar dinâmica</button>
       </div>
+      <Show when={powerUndoReason(props.game)}>{(reason) => <p class="pk-status">{reason()}</p>}</Show>
+      <PowerHistory game={props.game} />
       <details class="pk-history">
         <summary>Histórico de confirmações ({props.game.history.length})</summary>
         <ol>

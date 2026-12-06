@@ -12,11 +12,18 @@ import {
 import { PokemonTeams } from "./PokemonTeams";
 import { ChallengeRoundInfo, PokemonChallenges } from "./PokemonChallenges";
 import { PokemonDraft } from "./PokemonDraft";
-import { PRESET_KEY, readPresets, type ChallengeId, type ChallengePreset, type ChallengeSettings } from "./challenge-config";
+import { PowerDialog, PowerSettings } from "./PokemonPowers";
 import {
-  abandonMirror, canDiscardTurn, confirmDraftChoice, confirmTurn, discardTurn, draftGroups, draftIdentity, draftSize, playableCombinations,
-  recipient, recordWheelResult, resolveTurn, restoreChallengeGame, roundProtected, sampleDraft, selectDraft,
-  setChallengeTarget, startChallenge, turnOptions, undoTurn, updateChallengeTeams,
+  acceptTrade, applyPower, authorizePower, cancelPower, canConfigurePowers, configurePowers,
+  confirmPoweredTurn, drawGreatAlternative, openPower, powerUndoReason, proposeTrade, restorePoweredGame,
+  selectPower, setTradeSelection, undoPoweredTurn,
+} from "./power-rules";
+import { defaultPowers, items, type Item, type PowerConfig } from "./power-state";
+import { PRESET_KEY, challengeDefaults, readPresets, type ChallengeId, type ChallengePreset, type ChallengeSettings } from "./challenge-config";
+import {
+  abandonMirror, canDiscardTurn, confirmDraftChoice, discardTurn, draftGroups, draftIdentity, draftSize, playableCombinations,
+  recipient, recordWheelResult, resolveTurn, roundProtected, sampleDraft, selectDraft,
+  setChallengeTarget, startChallenge, turnOptions, updateChallengeTeams,
 } from "./challenge-rules";
 import { TypeTag } from "./PokemonCard";
 import type { DexRequest } from "./PokemonDex";
@@ -154,7 +161,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
   let initialError = "";
   try {
     saved = localStorage.getItem(STORAGE_KEY);
-    initial = restoreChallengeGame(saved);
+    initial = restorePoweredGame(saved);
   } catch {
     initialError = "Não foi possível ler o progresso do Modo Pokémon. Recarregue ou reinicie a dinâmica para criar um novo progresso.";
   }
@@ -212,7 +219,44 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
   const [reduced, setReduced] = createSignal(motion.matches);
   const [phase, setPhase] = createSignal<CapturePhase>(initial.round.result ? "revealed" : "idle");
   const capturing = () => phase() === "capturing";
-  const locked = () => busy() || capturing();
+  const operation = () => game().powers?.operation;
+  const animationBusy = () => busy() || capturing();
+  const locked = () => animationBusy() || !!operation();
+  let powerOpener: HTMLButtonElement | undefined;
+  const [powerFeedback, setPowerFeedback] = createSignal("");
+  function beginPower(owner: string, item: Item, opener: HTMLButtonElement) {
+    if (locked()) return;
+    powerOpener = opener;
+    update(openPower(game(), owner, item, crypto.randomUUID()));
+  }
+
+  function finishPowerStep(action: "authorize" | "cancel" | "draw" | "apply" | "propose" | "accept") {
+    const active = operation();
+    if (!active || animationBusy()) return;
+    const date = new Date().toISOString();
+    const before = game();
+    const next = action === "authorize" ? authorizePower(before, active.id)
+      : action === "cancel" ? cancelPower(before, active.id)
+        : action === "draw" ? drawGreatAlternative(before, active.id)
+          : action === "propose" ? proposeTrade(before, active.id)
+            : action === "accept" ? acceptTrade(before, active.id, date)
+              : applyPower(before, active.id, date);
+    if (next === before) return;
+    const consumed = next.powers!.uses.length > before.powers!.uses.length;
+    if (consumed) audio.unlock();
+    update(next, consumed);
+    if (consumed && game() === next) {
+      if (before.round.result === next.round.result || !next.round.result) audio.play("confirm");
+      setPowerFeedback(`${items[active.item].name} · 1 uso consumido.`);
+    }
+  }
+
+  function closePower() {
+    const opener = powerOpener;
+    powerOpener = undefined;
+    if (opener?.isConnected && !opener.disabled) opener.focus({ preventScroll: true });
+    else document.getElementById("pk-round-title")?.focus({ preventScroll: true });
+  }
   const audio = pokemonAudio({
     settings: () => ({ sound: appearance().sound && props.globalSound, volume: appearance().volume }),
     prepare: prepareWheelSound, emit: playWheelTones,
@@ -262,6 +306,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
     const resultChanged = previous.round.result !== next.round.result || previous.currentId !== next.currentId;
     const newResult = !!next.round.result && resultChanged;
     const stored = alreadyStored || persist(next);
+    if (!stored && (previous.powers !== next.powers || previous.powers?.config.enabled)) return;
     batch(() => {
       if (previous.round.result && resultChanged) capture.reset();
       setGame(next);
@@ -305,9 +350,9 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
   const pendingChoice = () => !!draft() && !result();
   const challenge = () => game().challenge;
   const protectedRound = () => roundProtected(game());
-  const canDiscard = () => canDiscardTurn(game());
+  const canDiscard = () => !operation() && canDiscardTurn(game());
   const shared = () => challenge()?.mirror;
-  const editLocked = () => locked() || protectedRound() || !!shared() || !!draft() || (!!challenge() && !!result());
+  const editLocked = () => locked() || !!round().powers || protectedRound() || !!shared() || !!draft() || (!!challenge() && !!result());
   const rosterLocked = () => editLocked() || !!challenge()?.settings.monotype || !!challenge()?.settings.regional;
   const teamLimit = () => challenge()?.settings.rainbow === "all" && challenge()?.settings.monotype ? 1
     : challenge() && challenge()?.settings.rainbow !== "off" ? 18 : MAX_TEAM_SIZE;
@@ -374,8 +419,9 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
             : { ...round(), result: winner };
         const next = recordWheelResult(game(), nextRound, picks);
         // A challenge records the outcome before animation so a reload cannot redraw it.
-        const stored = !!challenge() && persist(next);
-        if (challenge() && !stored) break;
+        const saveBeforeAnimation = !!challenge() || !!game().powers?.config.enabled;
+        const stored = saveBeforeAnimation && persist(next);
+        if (saveBeforeAnimation && !stored) break;
         audio.play("start");
         if (!await handle.spin(index) || disposed) break;
         if (next.round.result) audio.play("stop");
@@ -397,24 +443,37 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
     update(updateChallengeTeams(game(), players, size));
   }
 
-  function launch(id: ChallengeId, settings: ChallengeSettings) {
+  function launch(id: ChallengeId, settings: ChallengeSettings, powers = game().powers?.config ?? defaultPowers()) {
     if (locked() || holdStorage) return false;
     const previous = game();
-    if ((previous.history.length || previous.round.generation || previous.round.result ||
+    if ((previous.history.length || previous.powers?.uses.length || previous.round.generation || previous.round.result ||
         previous.players.some(({ team }) => team.length)) &&
-        !confirm("Iniciar outra dinâmica? As equipes, a rodada e o histórico atuais serão apagados. Jogadores, filtros e presets serão mantidos.")) return false;
-    const next = startChallenge(previous, id, settings);
-    if (next === previous) return false;
+        !confirm("Iniciar outra dinâmica? As equipes, a rodada e o histórico atuais serão apagados, e os inventários voltarão às quantidades iniciais. Jogadores, filtros e presets serão mantidos.")) return false;
+    const started = startChallenge(previous, id, settings);
+    if (started === previous) return false;
+    const { powers: _oldInventory, ...fresh } = started;
+    const next = { ...fresh, powers: { config: powers, uses: [] } };
     setNotice("");
+    setPowerFeedback("");
     update(next, true);
-    return true;
+    return game() === next;
+  }
+
+  function applyPowerSettings(config: PowerConfig) {
+    if (locked() || holdStorage) return;
+    const active = challenge();
+    if (canConfigurePowers(game())) {
+      update(configurePowers(game(), config));
+      return;
+    }
+    launch(active?.id ?? "classic", active?.settings ?? challengeDefaults("classic"), config);
   }
 
   function restart() {
-    if (busy()) return;
+    if (busy() || operation()) return;
     const active = challenge();
-    if (active) {
-      launch(active.id, active.settings);
+    if (active || game().powers?.config.enabled) {
+      launch(active?.id ?? "classic", active?.settings ?? challengeDefaults("classic"));
       return;
     }
     if (!confirm("Reiniciar a dinâmica? As equipes, o histórico e as configurações serão apagados.")) return;
@@ -427,15 +486,21 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
   function addToTeam() {
     const current = player();
     if (locked() || !result() || !current) return;
-    const next = confirmTurn(game(), crypto.randomUUID(), new Date().toISOString());
+    const next = confirmPoweredTurn(game(), crypto.randomUUID(), new Date().toISOString());
     if (next === game()) return;
     audio.unlock();
     update(next);
-    audio.play(current.team.length + 1 === next.teamSize ? "team" : "confirm");
+    if (game() === next) {
+      audio.play(current.team.length + 1 === next.teamSize ? "team" : "confirm");
+      setPowerFeedback("");
+    }
   }
 
   function discard(mode = round().mode) {
-    if (!busy()) update(discardTurn(game(), mode));
+    if (!busy() && !operation()) {
+      update(discardTurn(game(), mode));
+      setPowerFeedback("");
+    }
   }
 
   function confirmDraft() {
@@ -520,7 +585,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
         <section class="pk-panel pk-draw" aria-labelledby="pk-round-title">
           <div class="pk-section-heading">
             <div>
-              <h2 id="pk-round-title">Vez de {actor().name}</h2>
+              <h2 id="pk-round-title" tabindex="-1">Vez de {actor().name}</h2>
               <p class="pk-status" role="status">{busy() ? "Sorteio em andamento…" : stageText()}</p>
             </div>
             <div class="pk-actions">
@@ -549,6 +614,8 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
             }}>Encerrar rodada compartilhada</button>
           </Show>
           <Show when={notice()}><p class="pk-status" role="alert">{notice()}</p></Show>
+          <Show when={powerFeedback()}><p class="pk-power-feedback" role="status">{powerFeedback()}</p></Show>
+          <Show when={round().powers?.veto}>{(id) => <p class="pk-status">Repel · {byPokemonId.get(id())?.name} vetado nesta rodada.</p>}</Show>
           <div class="pk-wheels">
             <For each={wheelSteps}>{(key) => (
               <Show when={key !== "result" || mode() === "normal"}>
@@ -590,7 +657,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
             <summary>Usar geração e tipo de outra roleta</summary>
             <fieldset disabled={locked() || (!!challenge() && !canDiscard()) || !!draft()} class="pk-settings-row">
               <label>Geração
-                <select disabled={!!view().fixedGeneration || !!shared()} onChange={(e) => updateRound({
+                <select disabled={!!view().fixedGeneration || !!shared() || (!!round().powers && !!round().generation)} onChange={(e) => updateRound({
                   ...newRound(round().mode), generation: Number(e.currentTarget.value) || null,
                 })}>
                   <option value="" selected={round().generation === null}>Selecione a geração</option>
@@ -600,7 +667,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
                 </select>
               </label>
               <label>Tipo
-                <select disabled={!round().generation || !!view().fixedType || !!shared()} onChange={(e) => {
+                <select disabled={!round().generation || !!view().fixedType || !!shared() || (!!round().powers && !!round().type)} onChange={(e) => {
                   audio.unlock();
                   updateRound({ ...round(), type: (e.currentTarget.value || null) as PokemonType | null, result: null }, true);
                 }}>
@@ -620,6 +687,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
         </section>
       </Show>
 
+      <PowerSettings game={game()} disabled={locked()} apply={applyPowerSettings} />
       <PokemonAppearance value={appearance()} disabled={locked()} globalSound={props.globalSound}
         storageError={appearanceError()} update={updateAppearance} preview={() => { audio.unlock(); audio.play("reveal"); }} />
       <PokemonSettings filters={game().filters} busy={editLocked()} teamSize={game().teamSize} maximumTeamSize={teamLimit()}
@@ -628,8 +696,9 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
 
       <PokemonTeams game={game()} busy={locked()} rosterLocked={rosterLocked()}
         membersLocked={editLocked() || !!challenge()?.settings.forced}
-        undoDisabled={!!challenge() && (!!result() || !!draft() || protectedRound())}
-        resetDisabled={busy() || (!!challenge() && capturing())} openDex={openDexEntry} add={() => {
+        undoDisabled={(!!challenge() && (!!result() || !!draft() || protectedRound())) || !!powerUndoReason(game())}
+        resetDisabled={busy() || !!operation() || (!!challenge() && capturing())} openDex={openDexEntry}
+        openPower={beginPower} animationBusy={animationBusy()} add={() => {
         const labels = new Set(game().players.map(({ name }) => name));
         let number = game().players.length + 1;
         while (labels.has(`Jogador ${number}`)) number++;
@@ -648,7 +717,11 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
         if (confirm(`Limpar a equipe de ${target.name}?`)) {
           changeTeams(game().players.map((p) => p.id === target.id ? { ...p, team: [] } : p));
         }
-      }} resetGame={restart} undo={() => update(undoTurn(game()))} />
+      }} resetGame={restart} undo={() => update(undoPoweredTurn(game()))} />
+      <PowerDialog game={game()} error={storageError()} action={finishPowerStep}
+        select={(id) => { const active = operation(); if (active) update(selectPower(game(), active.id, id)); }}
+        setTrade={(key, id) => { const active = operation(); if (active) update(setTradeSelection(game(), active.id, key, id)); }}
+        openDex={openDexEntry} closed={closePower} />
       <dialog ref={dexDialog} class="pk-dex" aria-labelledby="dex-title" onClose={closeDex}>
         <header class="dex-shell-header">
           <h2 id="dex-title"><BallMark theme="poke" />Pokédex</h2>

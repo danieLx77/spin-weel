@@ -69,6 +69,25 @@ O seletor impede combinações incompatíveis, como Draft com aceitação obriga
 
 Os dados dos desafios são uma extensão do progresso `volta:pokemon:v1`. As partidas antigas abrem como Clássico. Nos desafios, cada resultado de roleta é gravado antes da animação. O histórico identifica rodada, autor, destinatário, geração, tipo e candidatos do Draft. Desfazer retira o último membro e recupera a escolha quando ainda compatível com a dinâmica. Os presets ficam na chave independente `volta:pokemon:challenge-presets:v1`. As regras e validações ficam em `src/pokemon/challenge-rules.ts`; as configurações, em `challenge-config.ts`. As roletas e a Pokédex reutilizam os componentes dos milestones anteriores e funcionam offline depois de preparar o cache.
 
+### Itens e poderes especiais
+
+O sistema começa desativado. Abra **Itens e poderes especiais**, ative os itens que deseja usar e aplique a configuração. Cada jogador recebe as mesmas quantidades iniciais e gasta apenas do próprio inventário. Cada quantidade aceita de zero a dez. Alterar a configuração depois de começar uma partida exige confirmar o reinício das equipes, do histórico e dos inventários. Os presets personalizados também podem guardar a configuração dos itens. Presets antigos e partidas anteriores abrem com os poderes desativados.
+
+| Item | Usos padrão | Quando e como usar |
+| --- | ---: | --- |
+| **Great Ball** | 2 | Depois da revelação Normal, sorteie uma alternativa e escolha qual resultado manter. No Draft, selecione qual candidato será substituído antes de confirmar. Uma segunda chance por rodada. |
+| **Master Ball** | 1 | Com geração e tipo definidos, pesquise e escolha qualquer elegível antes da revelação final, inclusive fora da lista apresentada pelo Draft. |
+| **Repel** | 1 | Vete uma identidade antes do giro de Pokémon ou do Draft. O conjunto precisa manter pelo menos um candidato. O veto expira ao concluir ou descartar a rodada. |
+| **Poké Flute** | 1 | Depois da geração e antes de determinar o tipo, escolha entre os tipos que ainda têm candidatos. A roleta indica a escolha manual. |
+| **Town Map** | 1 | Antes de definir a geração, escolha uma geração com candidatos compatíveis com a rodada. |
+| **Link Cable** | 1 | Entre rodadas, ofereça um Pokémon confirmado em troca de outro. O destinatário aceita ou recusa no mesmo dispositivo. Só uma troca aceita consome o item. |
+
+Abra o inventário no cartão do jogador. Consultar a Pokédex, abrir opções ou cancelar antes do efeito preserva os usos. Na Great Ball Normal, é possível cancelar antes de revelar a alternativa. Depois da revelação, é preciso concluir a escolha entre os dois resultados, que voltam após recarregar. No Draft, a troca de candidato e o consumo acontecem juntos na confirmação do item. A nova captura é animada quando um poder determina um Pokémon diferente; manter o resultado original aproveita a revelação já feita.
+
+**Compatibilidade.** Clássico e Draft aplicam os filtros da rodada. Monotype bloqueia a Poké Flute com tipo fixo. Regional bloqueia o Town Map com geração fixa. Rainbow, Little Cup e Legendary filtram as opções e revalidam as equipes após uma troca. Mirror preserva a combinação estabelecida até o fim da rodada compartilhada, e as trocas aguardam o intervalo. Em Rival, os itens de sorteio usam o inventário do destinatário e exigem a autorização dele. O Link Cable usa o inventário de quem propõe a troca. Nuzlocke e qualquer preset com aceitação obrigatória bloqueiam os seis itens. O Personalizado combina as mesmas validações das regras que estiverem ativas.
+
+O registro `volta:pokemon:v1` guarda configuração, operação pendente, vetos, escolhas e histórico de consumo no mesmo snapshot da partida. O contador individual é derivado desse histórico. Desfazer a última captura recupera o resultado da rodada com os itens já consumidos. Uma troca concluída estabelece um limite para desfazer capturas anteriores, protegendo os Pokémon já transferidos. O domínio fica em `power-rules.ts` e reutiliza a elegibilidade do M3. A interface fica em `PokemonPowers.tsx`. As operações funcionam offline após o primeiro carregamento do Modo Pokémon. A consulta à Pokédex segue o cache descrito abaixo.
+
 ### Aparência, captura e som
 
 Em **Aparência e experiência**, escolha individualmente o tema de cada roleta. O padrão é Poké Ball na geração, Great Ball (Super Ball) no tipo e Ultra Ball no Pokémon. A opção **Tradicional** recupera a aparência original da roda. O tema altera a moldura, o ponteiro e o botão central. A roleta de tipos sempre mantém as cores do catálogo. O botão central e os botões externos giram a etapa disponível e podem ser acionados pelo teclado.

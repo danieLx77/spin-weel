@@ -1,3 +1,5 @@
+import { PowerFields } from "./PokemonPowers";
+import { defaultPowers, type PowerConfig } from "./power-state";
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 import { allTypes, generations, types } from "./catalog";
 import {
@@ -29,10 +31,11 @@ function Choice(props: {
 export function PokemonChallenges(props: {
   game: Game; disabled: boolean; presets: ChallengePreset[]; presetsError: string;
   save: (presets: ChallengePreset[]) => boolean;
-  start: (id: ChallengeId, settings: ChallengeSettings) => boolean;
+  start: (id: ChallengeId, settings: ChallengeSettings, powers?: PowerConfig) => boolean;
 }) {
   const [selected, select] = createSignal<ChallengeId>(props.game.challenge?.id ?? "classic");
   const [settings, update] = createSignal(props.game.challenge?.settings ?? challengeDefaults("classic"));
+  const [powerConfig, setPowerConfig] = createSignal(props.game.powers?.config ?? defaultPowers());
   const [presetId, setPresetId] = createSignal("");
   const [presetName, setPresetName] = createSignal("");
   const [presetStatus, setPresetStatus] = createSignal("");
@@ -57,6 +60,7 @@ export function PokemonChallenges(props: {
   function choose(id: ChallengeId) {
     select(id);
     update(id === props.game.challenge?.id ? props.game.challenge.settings : challengeDefaults(id));
+    setPowerConfig(props.game.powers?.config ?? defaultPowers());
     setPresetId("");
     setPresetName("");
     setPresetStatus("");
@@ -67,7 +71,7 @@ export function PokemonChallenges(props: {
     if (!name) return;
     const id = copy ? crypto.randomUUID() : presetId() || crypto.randomUUID();
     const label = copy ? `${name.slice(0, 52)} (cópia)` : name;
-    if (props.save(savePreset(props.presets, { id, name: label, settings: settings() }))) {
+    if (props.save(savePreset(props.presets, { id, name: label, settings: settings(), powers: powerConfig() }))) {
       setPresetId(id);
       setPresetName(label);
       setPresetStatus(copy ? "Preset duplicado." : "Preset salvo.");
@@ -174,6 +178,10 @@ export function PokemonChallenges(props: {
           </fieldset>
         </Show>
         <Show when={custom()}>
+          <details>
+            <summary>Itens e poderes do preset</summary>
+            <PowerFields value={powerConfig()} change={setPowerConfig} />
+          </details>
           <fieldset class="pk-challenge-fields">
             <legend>Presets personalizados</legend>
             <div class="pk-challenge-config-line">
@@ -184,6 +192,7 @@ export function PokemonChallenges(props: {
                   setPresetName(preset?.name ?? "");
                   setPresetStatus("");
                   if (preset) update(preset.settings);
+                  setPowerConfig(preset?.powers ?? defaultPowers());
                 }} />
               <label class="pk-challenge-choice">Nome do preset<input value={presetName()} maxlength="60"
                 onInput={(event) => setPresetName(event.currentTarget.value)} /></label>
@@ -218,7 +227,7 @@ export function PokemonChallenges(props: {
             <Show when={preview().error}><p class="pk-challenge-error" role="status">{preview().error}</p></Show>
           </div>
           <button class="primary" disabled={!!preview().error} onClick={(event) => {
-            if (props.start(selected(), settings())) event.currentTarget.closest("details")?.removeAttribute("open");
+            if (props.start(selected(), settings(), custom() ? powerConfig() : undefined)) event.currentTarget.closest("details")?.removeAttribute("open");
           }}>Iniciar {challenges[selected()].name}</button>
         </div>
       </fieldset>
