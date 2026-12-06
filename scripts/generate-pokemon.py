@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Build the versioned Pokémon catalog from the PokéAPI data and sprite indexes."""
+"""Build the Pokémon catalog and Pokédex data from revision-pinned PokéAPI tables."""
 import argparse
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 import csv
 from functools import cache
 import io
 import json
+import os
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 DATA_REVISION = "5787c890a4d0650e4c624bf1d17e5e7286b4500c"
 SPRITES_REVISION = "d7b009d97244ac1454f6ef44ed808ad5b9f8edab"
@@ -19,10 +21,36 @@ STARTERS = (
 ULTRA_BEASTS = {793, 794, 795, 796, 797, 798, 799, 803, 804, 805, 806}
 PARADOX = {*range(984, 996), *range(1005, 1011), *range(1020, 1024)}
 REGIONS = {"alola", "galar", "hisui", "paldea"}
+ENGLISH = "9"
+PORTUGUESE = "13"
+COLORS = dict(zip(
+    ("black", "blue", "brown", "gray", "green", "pink", "purple", "red", "white", "yellow"),
+    ("preta", "azul", "marrom", "cinza", "verde", "rosa", "roxa", "vermelha", "branca", "amarela"),
+))
+HABITATS = {
+    "cave": "cavernas", "forest": "florestas", "grassland": "campos", "mountain": "montanhas",
+    "rough-terrain": "terrenos acidentados", "sea": "mares", "urban": "áreas urbanas",
+    "waters-edge": "margens de rios e lagos",
+}
+SHAPES = {
+    "ball": "corpo arredondado", "squiggle": "corpo alongado", "fish": "corpo semelhante ao de um peixe",
+    "arms": "braços e sem pernas", "blob": "corpo de contorno irregular", "upright": "postura ereta e cauda",
+    "legs": "pernas e sem braços", "quadruped": "quatro patas", "wings": "um par de asas",
+    "tentacles": "tentáculos", "heads": "várias cabeças", "humanoid": "forma humanoide",
+    "bug-wings": "vários pares de asas", "armor": "corpo segmentado",
+}
+TABLES = """
+    pokemon_species pokemon_species_names pokemon_form_names pokemon pokemon_forms version_groups types
+    pokemon_types pokemon_form_types pokemon_evolution pokemon_stats pokemon_abilities ability_names
+    abilities type_efficacy evolution_triggers items item_names location_names moves move_names region_names
+    pokemon_habitats pokemon_colors pokemon_shapes
+""".split()
 
 
 def fetch(url):
-    with urlopen(url, timeout=45) as response:
+    token = os.environ.get("GH_TOKEN") if url.startswith("https://api.github.com/") else None
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    with urlopen(Request(url, headers=headers), timeout=45) as response:
         return response.read().decode("utf-8-sig")
 
 
@@ -37,13 +65,84 @@ def group(rows, key):
     return grouped
 
 
+def localized(rows, key, field, fallback=None):
+    result = {}
+    for language in (ENGLISH, PORTUGUESE):
+        for row in rows:
+            if row["local_language_id"] == language and row[field]:
+                result[row[key]] = [row[field], "pt-BR" if language == PORTUGUESE else "en"]
+    for identifier, row in (fallback or {}).items():
+        result.setdefault(identifier, [row["identifier"].replace("-", " ").title(), "en"])
+    return result
+
+
+def species_note(row, colors, shapes, habitats):
+    color = COLORS.get(colors.get(row["color_id"]))
+    shape = SHAPES.get(shapes.get(row["shape_id"]))
+    habitat = HABITATS.get(habitats.get(row["habitat_id"]))
+    parts = []
+    if shape and color:
+        parts.append(f"A espécie é classificada com {shape} e cor predominante {color}.")
+    elif color:
+        parts.append(f"A cor predominante da espécie é {color}.")
+    if habitat:
+        parts.append(f"Seu habitat registrado inclui {habitat}.")
+    if row["is_baby"] == "1":
+        parts.append("A espécie é classificada como Pokémon bebê.")
+    return " ".join(parts)
+
+
+def evolution_method(row, triggers, versions, names, type_names):
+    method = {"trigger": triggers[row["evolution_trigger_id"]]["identifier"]}
+    if row["version_group_id"] in versions:
+        method["version"] = versions[row["version_group_id"]]["identifier"]
+    for key in (
+        "minimum_level", "minimum_happiness", "minimum_beauty", "minimum_affection", "minimum_move_count",
+        "minimum_steps", "minimum_damage_taken", "relative_physical_stats", "percentage_chance", "gender_id",
+    ):
+        if row[key] != "":
+            method[key] = int(row[key])
+    for key in ("time_of_day", "condition_expression"):
+        if row[key]:
+            method[key] = row[key]
+    for key in ("needs_overworld_rain", "turn_upside_down", "needs_multiplayer", "near_special_rock", "nature_bitmask"):
+        if row[key] and row[key] != "0":
+            method[key] = True
+    for key, lookup in names.items():
+        if row[key] in lookup:
+            method[key] = lookup[row[key]]
+    for key in ("known_move_type_id", "party_type_id"):
+        if row[key] in type_names:
+            method[key] = type_names[row[key]]
+    return method
+
+
+def save_sections(path, data):
+    def encoded(value):
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+    def section(name, values):
+        if isinstance(values, list):
+            rows = ",\n".join("    " + encoded(value) for value in values)
+            return f'  "{name}": [\n{rows}\n  ]'
+        rows = ",\n".join(f"    {encoded(str(key))}: {encoded(value)}" for key, value in values.items())
+        return f'  "{name}": {{\n{rows}\n  }}'
+
+    content = ",\n".join(section(name, values) for name, values in data.items())
+    path.write_text("{\n" + content + "\n}\n", encoding="utf-8")
+
+
 def build(data_revision, sprites_revision, csv_dir):
-    def read(name):
+    def load(name):
         filename = f"{name}.csv"
         source = (csv_dir / filename).read_text(encoding="utf-8-sig") if csv_dir else fetch(
             f"https://raw.githubusercontent.com/PokeAPI/pokeapi/{data_revision}/data/v2/csv/{filename}"
         )
         return list(csv.DictReader(io.StringIO(source)))
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        tables = dict(zip(TABLES, pool.map(load, TABLES)))
+    read = tables.__getitem__
 
     def tree(revision):
         return table(json.loads(fetch(
@@ -52,7 +151,9 @@ def build(data_revision, sprites_revision, csv_dir):
 
     sprites = tree(tree(sprites_revision)["sprites"]["sha"])
     sprites = tree(sprites["pokemon"]["sha"])
-    home = tree(tree(sprites["other"]["sha"])["home"]["sha"])
+    other = tree(sprites["other"]["sha"])
+    home = tree(other["home"]["sha"])
+    artwork = tree(other["official-artwork"]["sha"])
     form_sprites = tree(sprites["forms"]["sha"]) if "forms" in sprites else {}
 
     def sprite_path(form, default):
@@ -98,6 +199,7 @@ def build(data_revision, sprites_revision, csv_dir):
                       for form in forms.values() if region(form)}
     incoming = defaultdict(set)
     outgoing = defaultdict(set)
+    evolution_rows = []
     for row in read("pokemon_evolution"):
         child = row["evolved_species_id"]
         if child not in species:
@@ -118,6 +220,7 @@ def build(data_revision, sprites_revision, csv_dir):
             source = regional_forms.get((parent, target_region), default_forms[parent])
         incoming[target].add(source)
         outgoing[source].add(target)
+        evolution_rows.append((source, target, row))
 
     @cache
     def stage(form_id):
@@ -125,6 +228,8 @@ def build(data_revision, sprites_revision, csv_dir):
 
     starters = {dex: kind for trio in STARTERS for dex, kind in zip(trio, ("grass", "fire", "water"))}
     result = []
+    descriptors = {}
+    form_ids = {}
     for form in forms.values():
         dex = species_id(form)
         entry = species[dex]
@@ -142,6 +247,7 @@ def build(data_revision, sprites_revision, csv_dir):
         if not types:
             continue
         name = species_names[dex]["name"]
+        qualifier = None
         if not default:
             label = forms_names.get(form_id, {})
             qualifier = label.get("form_name") or form["form_identifier"].replace("-", " ").title()
@@ -169,11 +275,89 @@ def build(data_revision, sprites_revision, csv_dir):
             "paradox": int(dex) in PARADOX,
             "form": "default" if default else "regional" if region(form) else "alternative",
         })
+        descriptors[form["identifier"]] = (form["pokemon_id"], qualifier, form["is_default"] == "1")
+        form_ids[form_id] = form["identifier"]
     result.sort(key=lambda row: (row["dex"], row["form"] != "default", row["id"]))
     assert len({row["id"] for row in result}) == len(result)
     assert all(row["types"] for row in result)
     assert sum(row["starter"] is not None for row in result) == 27
-    return result
+    stats_by_pokemon = group(read("pokemon_stats"), "pokemon_id")
+    abilities_by_pokemon = group(read("pokemon_abilities"), "pokemon_id")
+    ability_names = localized(read("ability_names"), "ability_id", "name", table(read("abilities")))
+    genera = localized(read("pokemon_species_names"), "pokemon_species_id", "genus")
+    colors, shapes, habitats = (
+        {row["id"]: row["identifier"] for row in read(name)}
+        for name in ("pokemon_colors", "pokemon_shapes", "pokemon_habitats")
+    )
+    species_details = {
+        dex: {
+            "category": genera.get(dex),
+            "description": species_note(row, colors, shapes, habitats),
+        }
+        for dex, row in sorted(species.items(), key=lambda pair: int(pair[0]))
+    }
+    assert len(species_details) == len(default_forms)
+    stats = []
+    details = {}
+    for entry in result:
+        identifier = entry["id"]
+        pokemon_id, qualifier, representative = descriptors[identifier]
+        pokemon_row = pokemon[pokemon_id]
+        attributes = {int(row["stat_id"]): int(row["base_stat"]) for row in stats_by_pokemon[pokemon_id]}
+        assert set(attributes) == set(range(1, 7)) and all(1 <= value <= 255 for value in attributes.values()), identifier
+        stats.append([attributes[i] for i in range(1, 7)])
+        abilities = sorted(abilities_by_pokemon[pokemon_id], key=lambda row: int(row["slot"]))
+        assert len({row["slot"] for row in abilities}) == len(abilities), identifier
+        # A cosmetic form with its own sprite keeps that image ahead of shared art.
+        official = representative and pokemon_id + ".png" in artwork
+        details[identifier] = {
+            "formName": qualifier,
+            "height": int(pokemon_row["height"]) or None,
+            "weight": int(pokemon_row["weight"]) or None,
+            "abilities": [[*ability_names[row["ability_id"]], row["is_hidden"] == "1"] for row in abilities],
+            "art": f"other/official-artwork/{pokemon_id}.png" if official else None,
+        }
+
+    move_names = localized(read("move_names"), "move_id", "name", table(read("moves")))
+    item_names = localized(read("item_names"), "item_id", "name", table(read("items")))
+    fallbacks = {
+        "location_id": localized(read("location_names"), "location_id", "name"),
+        "region_id": localized(read("region_names"), "region_id", "name"),
+        **{key: item_names for key in ("trigger_item_id", "held_item_id")},
+        **{key: move_names for key in ("known_move_id", "used_move_id")},
+        **{key: {dex: [row["name"], "en"] for dex, row in species_names.items()}
+           for key in ("party_species_id", "trade_species_id")},
+    }
+    triggers = table(read("evolution_triggers"))
+    pairs = {}
+    for source, target, row in evolution_rows:
+        if source not in form_ids or target not in form_ids:
+            continue
+        pair = (form_ids[source], form_ids[target])
+        methods = pairs.setdefault(pair, [])
+        method = evolution_method(row, triggers, versions, fallbacks, type_names)
+        if method not in methods:
+            methods.append(method)
+    entries_by_id = {entry["id"]: entry for entry in result}
+    families = defaultdict(list)
+    for (source, target), methods in sorted(pairs.items(), key=lambda pair: (
+        entries_by_id[pair[0][0]]["stage"], entries_by_id[pair[0][0]]["dex"],
+        entries_by_id[pair[0][1]]["dex"], pair[0],
+    )):
+        line = entries_by_id[source]["line"]
+        assert line == entries_by_id[target]["line"] and source != target
+        families[line].append({"from": source, "to": target, "methods": methods})
+    factors = {
+        (type_names[row["damage_type_id"]], type_names[row["target_type_id"]]): int(row["damage_factor"])
+        for row in read("type_efficacy")
+        if row["damage_type_id"] in type_names and row["target_type_id"] in type_names
+    }
+    assert len(factors) == len(type_names) ** 2 and set(factors.values()) <= {0, 50, 100, 200}
+    chart = {attack: {defense: factors[attack, defense] for defense in type_names.values()}
+             for attack in type_names.values()}
+    return result, {"stats": stats, "efficacy": chart}, {
+        "forms": details, "species": species_details, "families": families,
+    }
 
 
 if __name__ == "__main__":
@@ -182,7 +366,7 @@ if __name__ == "__main__":
     parser.add_argument("--sprites-revision", default=SPRITES_REVISION)
     parser.add_argument("--csv-dir", type=Path, help="Use CSVs already downloaded for this revision.")
     args = parser.parse_args()
-    entries = build(args.data_revision, args.sprites_revision, args.csv_dir)
+    entries, index, details = build(args.data_revision, args.sprites_revision, args.csv_dir)
     output = Path(__file__).resolve().parents[1] / "src/pokemon/catalog.json"
     records = ",\n".join("    " + json.dumps(row, ensure_ascii=False, separators=(",", ":")) for row in entries)
     output.write_text(
@@ -190,4 +374,6 @@ if __name__ == "__main__":
         ',\n  "spritesRevision": ' + json.dumps(args.sprites_revision) +
         ',\n  "pokemon": [\n' + records + "\n  ]\n}\n", encoding="utf-8"
     )
+    for filename, data in (("dex-index.json", index), ("dex-details.json", details)):
+        save_sections(output.with_name(filename), data)
     print(f"{len(entries)} Pokémon e formas em {output.name}.")
