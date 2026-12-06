@@ -1,6 +1,6 @@
 import { Show } from "solid-js";
 import { BallMark } from "./PokemonAppearance";
-import { PokemonCard } from "./PokemonTeams";
+import { PokemonCard } from "./PokemonCard";
 import type { Pokemon } from "./catalog";
 import type { ThemeId } from "./appearance";
 
@@ -15,6 +15,7 @@ export function PokemonReveal(props: {
   skip: () => void;
   confirm: () => void;
   discard: () => void;
+  openDex: (opener: HTMLButtonElement) => void;
 }) {
   return (
     <section class="pk-reveal" aria-label="Resultado do sorteio" data-theme={props.theme}>
@@ -33,11 +34,12 @@ export function PokemonReveal(props: {
         <div class="pk-reveal-content">
           <div class="pk-reveal-details">
             <h3 aria-live="polite" class="sr-only">{props.pokemon.name} foi capturado</h3>
-            <PokemonCard pokemon={props.pokemon} />
+            <PokemonCard pokemon={props.pokemon} showBST />
             <p class="pk-reveal-slot">{props.player} <span>·</span> Posição {props.position} de {props.teamSize}</p>
           </div>
           <div class="pk-reveal-controls">
             <button data-confirm class="primary" onClick={props.confirm}>Adicionar à equipe</button>
+            <button class="secondary-button" aria-haspopup="dialog" onClick={(event) => props.openDex(event.currentTarget)}>Ver na Pokédex</button>
             <button class="secondary-button" onClick={props.discard}>Descartar rodada</button>
           </div>
         </div>

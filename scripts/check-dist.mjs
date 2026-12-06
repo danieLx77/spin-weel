@@ -52,7 +52,7 @@ assert.ok(
 console.log("Manifesto e cache offline validados.");
 
 for (const name of await readdir("dist/assets")) {
-  if (/\.(js|css)$/.test(name))
+  if (/\.(js|css|json)$/.test(name))
     assert.ok(
       worker.includes(base + "assets/" + name),
       `Asset sem política de cache: ${name}`,
@@ -72,3 +72,5 @@ assert.ok(
   "Recurso opcional no pré-cache",
 );
 assert.ok(optional.some((path) => path.includes("Diagnostics")));
+assert.ok(optional.some((path) => /\/dex-details-.+\.json$/.test(path)));
+assert.ok(!core.some((path) => /PokemonDex|dex-details/.test(path)));

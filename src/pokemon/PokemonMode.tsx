@@ -1,16 +1,18 @@
-import { batch, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { batch, createMemo, createSignal, ErrorBoundary, For, lazy, onCleanup, onMount, Show, Suspense } from "solid-js";
 import { Wheel, type WheelHandle, type WheelOption } from "../Wheel";
 import { optionColors, randomIndex } from "../logic.mjs";
 import { cacheLoadedFeatures } from "../offline-feature";
 import { writeSnapshot } from "../persistence.mjs";
 import { playWheelTones, prepareWheelSound } from "../sound";
-import { allTypes, byPokemonId, generations, types, type PokemonType } from "./catalog";
+import { allTypes, byPokemonId, generations, types, type Pokemon, type PokemonType } from "./catalog";
 import {
   availableTypes, complete, confirmResult, currentPlayer, drawMode, eligiblePokemon,
   filterControls, MAX_TEAM_SIZE, newGame, newRound, resolveRound, restoreGame, STORAGE_KEY, undoResult,
   updateTeams, type Filters, type Game, type Player, type Round,
 } from "./rules";
-import { PokemonTeams, TypeTag } from "./PokemonTeams";
+import { PokemonTeams } from "./PokemonTeams";
+import { TypeTag } from "./PokemonCard";
+import type { DexRequest } from "./PokemonDex";
 import {
   APPEARANCE_KEY, captureDurations, defaultAppearance, readAppearance, themes, wheelColors,
   wheelNames, wheelSteps, type Appearance, type ThemeId, type WheelStep,
@@ -22,6 +24,7 @@ import { PokemonReveal } from "./PokemonReveal";
 import "./pokemon.css";
 
 const generationColors = optionColors(generations.length);
+const PokemonDex = lazy(() => import("./PokemonDex"));
 
 function PokemonWheel(props: {
   step: WheelStep;
@@ -152,6 +155,23 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
   const [game, setGame] = createSignal(initial);
   const [busy, setBusy] = createSignal(false);
   const [notice, setNotice] = createSignal("");
+  const [dexRequest, setDexRequest] = createSignal<DexRequest>();
+  let dexDialog!: HTMLDialogElement;
+  let dexOpener: HTMLButtonElement | undefined;
+  function openDex(request: DexRequest, opener: HTMLButtonElement) {
+    if (dexDialog.open) return;
+    dexOpener = opener;
+    setDexRequest(request);
+    dexDialog.showModal();
+    dexDialog.scrollTop = 0;
+  }
+  function closeDex() {
+    setDexRequest(undefined);
+    const opener = dexOpener;
+    dexOpener = undefined;
+    opener?.focus({ preventScroll: true });
+  }
+  const openDexEntry = (pokemon: Pokemon, opener: HTMLButtonElement) => openDex({ pokemon }, opener);
   const handles: Partial<Record<WheelStep, WheelHandle>> = {};
   const [appearance, setAppearance] = createSignal(defaultAppearance());
   const [appearanceError, setAppearanceError] = createSignal(false);
@@ -218,7 +238,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
     });
     if (newResult && animate) queueMicrotask(() => {
       const anchor = revealAnchor;
-      if (!disposed && result()?.id === next.round.result && anchor &&
+      if (!disposed && !dexDialog.open && result()?.id === next.round.result && anchor &&
           anchor.getBoundingClientRect().bottom > window.innerHeight) {
         anchor.scrollIntoView({ block: "nearest" });
       }
@@ -365,7 +385,10 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
     <main class="pk-page">
       <header class="pk-header">
         <h1 tabindex="-1" ref={(el) => queueMicrotask(() => el.focus())}>Modo Pokémon</h1>
-        <button class="secondary-button" disabled={busy()} onClick={props.close}>Voltar às roletas</button>
+        <div class="pk-actions">
+          <button class="secondary-button" aria-haspopup="dialog" onClick={(event) => openDex({}, event.currentTarget)}>Pokédex</button>
+          <button class="secondary-button" disabled={busy()} onClick={props.close}>Voltar às roletas</button>
+        </div>
       </header>
       <Show when={storageError()}><p class="save-failure" role="alert">{storageError()}</p></Show>
 
@@ -403,6 +426,8 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
           <Show when={mode() === "normal" && candidates().length > 0}>
             <details class="pk-candidates">
               <summary>Pokémon elegíveis ({candidates().length})</summary>
+              <button class="secondary-button" aria-haspopup="dialog"
+                onClick={(event) => openDex({ candidates: candidates() }, event.currentTarget)}>Ver candidatos na Pokédex</button>
               <ul><For each={candidates()}>{(p) => <li>{p.name}</li>}</For></ul>
             </details>
           </Show>
@@ -411,6 +436,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
               <PokemonReveal pokemon={pokemon} player={player().name} position={player().team.length + 1}
                 teamSize={game().teamSize} capturing={capturing()} duration={captureDurations[appearance().capture]}
                 theme={appearance().wheels.result} skip={capture.skip} confirm={addToTeam}
+                openDex={(opener) => openDexEntry(pokemon, opener)}
                 discard={() => updateRound(newRound(round().mode))} />
             </div>
           )}</Show>
@@ -463,7 +489,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
           update(next);
         }} />
 
-      <PokemonTeams game={game()} busy={locked()} resetDisabled={busy()} add={() => {
+      <PokemonTeams game={game()} busy={locked()} resetDisabled={busy()} openDex={openDexEntry} add={() => {
         const labels = new Set(game().players.map(({ name }) => name));
         let number = game().players.length + 1;
         while (labels.has(`Jogador ${number}`)) number++;
@@ -481,6 +507,19 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
           changeTeams(game().players.map((p) => p.id === target.id ? { ...p, team: [] } : p));
         }
       }} resetGame={restart} undo={() => update(undoResult(game()))} />
+      <dialog ref={dexDialog} class="pk-dex" aria-labelledby="dex-title" onClose={closeDex}>
+        <header class="dex-shell-header">
+          <h2 id="dex-title"><BallMark theme="poke" />Pokédex</h2>
+          <button class="secondary-button" autofocus onClick={() => dexDialog.close()}>Fechar Pokédex</button>
+        </header>
+        <Show when={dexRequest()} keyed>{(request) => (
+          <ErrorBoundary fallback={<p class="dex-shell-message" role="alert">Pokédex indisponível. Abra-a com conexão para preparar a consulta offline.</p>}>
+            <Suspense fallback={<p class="dex-shell-message" role="status">Carregando Pokédex…</p>}>
+              <PokemonDex request={request} viewport={dexDialog} />
+            </Suspense>
+          </ErrorBoundary>
+        )}</Show>
+      </dialog>
     </main>
   );
 }

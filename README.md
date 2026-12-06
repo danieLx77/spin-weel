@@ -53,11 +53,27 @@ Os efeitos sonoros são originais, sintetizados em Web Audio após a interação
 
 As ilustrações geométricas das bolas e as animações são implementadas em CSS, e as roletas usam o Canvas existente. O código e os efeitos originais acompanham a [licença do projeto](LICENSE). Os nomes, designs de Pokébolas e Pokémon pertencem a seus respectivos titulares. As fontes dos dados e sprites estão abaixo. Temas, captura e áudio funcionam offline depois que o Modo Pokémon é aberto online e seus recursos entram no cache. Se um sprite estiver indisponível, o cartão usa um marcador visual e mantém os dados do Pokémon.
 
+### Pokédex
+
+Abra **Pokédex** no cabeçalho do modo Pokémon. Use **Ver na Pokédex** na revelação, **Pokédex** nas equipes ou **Ver candidatos na Pokédex** na lista de Pokémon elegíveis. Fechar a janela ou pressionar **Escape** devolve o foco ao controle que abriu a consulta. A dinâmica continua em memória e o Pokémon pendente fica disponível para confirmação.
+
+A consulta mostra até 24 cartões por página. Pesquise por nome, número nacional (com ou sem `#` e zeros à esquerda) ou ID da forma, como `vulpix-alola`. Combine geração de introdução da forma, tipo, categoria, estágio evolutivo e forma. Ordene por número, nome ou BST. A lista de candidatos consulta apenas os elegíveis da rodada que abriu a janela. Os filtros de consulta são independentes dos filtros de sorteio.
+
+A ficha mostra dimensões, categoria, habilidades comuns e ocultas, arte ou sprite, relações evolutivas e as seis barras de atributos base (escala fixa de 0 a 255). O **BST** soma os seis atributos da forma. Serve para consulta e ordenação na Pokédex. Ao escolher outra forma ou seguir um ramo de evolução, a ficha muda e a equipe permanece intacta.
+
+A efetividade defensiva usa a tabela de tipos da **Geração IX**. Para um Pokémon de dois tipos, a ficha multiplica os dois fatores e agrupa os 18 tipos atacantes, de ×4 a ×0. O cálculo usa somente os tipos. As relações evolutivas ligam as formas correspondentes e mostram versões e condições registradas na fonte. Variantes cosméticas sem caminho próprio podem consultar o da forma padrão. Condições especiais que a fonte não descreve em linguagem natural aparecem sinalizadas. As regras apresentadas na ficha são de evolução nos jogos.
+
 ### Base de dados e atualização
 
 O catálogo estático versionado em `src/pokemon/catalog.json` acompanha o site. A geração padrão vem da espécie. Para variantes, vale a geração de estreia da forma. Os tipos e caminhos evolutivos seguem o recorte atual das gerações I a IX da PokéAPI, inclusive evoluções adicionadas depois da estreia da espécie. A lista segue introdução nacional e tipos atuais, sem recorte por disponibilidade em uma versão específica do jogo.
 
 O gerador usa as [tabelas oficiais da PokéAPI](https://github.com/PokeAPI/pokeapi/tree/master/data/v2/csv) para espécies, formas, tipos, gerações, evoluções, lendários e míticos. Os [27 iniciais](https://bulbapedia.bulbagarden.net/wiki/First_partner_Pok%C3%A9mon), as [Ultra Beasts](https://bulbapedia.bulbagarden.net/wiki/Ultra_Beast) e os [Pokémon Paradoxo](https://bulbapedia.bulbagarden.net/wiki/Paradox_Pok%C3%A9mon) usam listas complementares identificadas pelo número da Pokédex. Formas de batalha e cosméticas presentes nas tabelas são opcionais. Quando a PokéAPI não possui um sprite específico da forma, o cartão usa o sprite da espécie e indica essa condição no texto alternativo. Os sprites são carregados do [repositório de imagens da PokéAPI](https://github.com/PokeAPI/sprites) e podem ficar indisponíveis offline. O sorteio usa o catálogo local; após abrir o modo online e preparar o cache, pode funcionar offline.
+
+O mesmo gerador produz `dex-index.json`, com os seis atributos alinhados à ordem do catálogo compacto e a tabela de efetividade, e `dex-details.json`, com os dados de espécies, formas e métodos evolutivos. A versão atual cobre **1.025 espécies e 553 variantes**, totalizando 1.578 entradas. O modo usa o índice para calcular o BST. A interface da Pokédex é carregada sob demanda, e o JSON detalhado só é solicitado ao abrir uma ficha.
+
+Os atributos vêm de `pokemon_stats`, as medidas em decímetros e hectogramas vêm de `pokemon` e as habilidades vêm de `pokemon_abilities` e `ability_names`. As categorias vêm de `pokemon_species_names`. A tabela defensiva vem de `type_efficacy`. As notas em português descrevem fatos de `pokemon_species`, `pokemon_colors`, `pokemon_shapes` e `pokemon_habitats`. São descrições próprias da espécie baseadas nesses campos. Os nomes com versão brasileira disponível usam essa versão, e as categorias, habilidades ou itens disponíveis apenas em inglês recebem o indicador **EN**. Medidas e habilidades ausentes na fonte aparecem como indisponíveis.
+
+As revisões fixadas estão em `scripts/generate-pokemon.py`. Abra o modo Pokémon e uma ficha online para preparar o catálogo e os detalhes para uso offline. A arte oficial, os sprites e as imagens alternativas são opcionais e remotos. Quando uma imagem não carrega, a ficha tenta o sprite da forma, o da espécie e, por fim, um marcador visual.
 
 Para regenerar a base a partir das revisões fixadas, use Python 3.9+ com acesso à internet. Para atualizar para novas revisões, passe os SHAs de cada repositório e confira a cobertura das listas complementares antes de versionar o JSON.
 
@@ -67,6 +83,14 @@ python3 scripts/generate-pokemon.py
 npm test
 BASE_PATH=/spin-weel/ npm run build
 BASE_PATH=/spin-weel/ npm run check:dist
+```
+
+O gerador aceita `--csv-dir` com os CSVs da mesma revisão. Se a API do GitHub limitar a consulta dos índices de imagens, execute `GH_TOKEN="$(gh auth token)" python3 scripts/generate-pokemon.py` em um terminal com GitHub CLI autenticado.
+
+Os testes de navegador usam Chromium. Após gerar o build, use a mesma `BASE_PATH` que foi usada na compilação.
+
+```sh
+BASE_PATH=/spin-weel/ CHROMIUM_PATH=/usr/bin/google-chrome npm run test:browser
 ```
 
 ## Listas e sorteios

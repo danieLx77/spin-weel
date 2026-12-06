@@ -61,7 +61,7 @@ export function pwaPlugin(base) {
       ];
       const optional = [
         ...Object.keys(bundle)
-          .filter((name) => /\.(js|css)$/.test(name) && !coreFiles.has(name))
+          .filter((name) => /\.(js|css|json)$/.test(name) && !coreFiles.has(name))
           .map((name) => base + name),
         `${base}icons/icon-512.png`,
         `${base}icons/apple-touch-icon.png`,

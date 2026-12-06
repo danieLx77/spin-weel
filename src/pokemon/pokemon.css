@@ -567,3 +567,51 @@
   .pk-wheels { grid-template-columns: minmax(0, 1fr); }
   .pk-wheel-card:last-child:nth-child(odd) .wheel-stage { max-width: 262px; }
 }
+
+.pk-dex {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(100% - 28px, 960px);
+  max-width: none;
+  max-height: min(92dvh, 1100px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #d4bdc2;
+  border-top: 4px solid #ad243c;
+  border-radius: 14px;
+  background: #fbf9fa;
+  color: #27272a;
+  box-shadow: 0 25px 80px #18181b45;
+}
+.pk-dex::backdrop { background: #18181b8c; }
+html:has(.pk-dex[open]) { overflow: hidden; }
+.dex-shell-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px clamp(12px, 3vw, 24px);
+  background: #fff;
+  border-bottom: 1px solid #ebdce0;
+}
+.dex-shell-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.dex-shell-header h2 .pk-ball { width: 24px; }
+.dex-shell-message { padding: 20px; }
+@media (max-width: 480px) {
+  .pk-dex {
+    width: 100%;
+    min-height: 100dvh;
+    max-height: 100dvh;
+    border-inline: 0;
+    border-bottom: 0;
+    border-radius: 0;
+  }
+}

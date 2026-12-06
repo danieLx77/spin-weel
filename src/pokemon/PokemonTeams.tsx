@@ -1,30 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
-import { byPokemonId, defaultForm, generations, spriteRoot, types, type Pokemon } from "./catalog";
+import { byPokemonId, type Pokemon } from "./catalog";
 import { complete, teamsText, type Game, type Player } from "./rules";
-
-export function TypeTag(props: { type: keyof typeof types }) {
-  const info = () => types[props.type];
-  return <span class="pk-type" style={{ "--type-color": info().color }}>{info().name}</span>;
-}
-
-export function PokemonCard(props: { pokemon: Pokemon }) {
-  const [failed, setFailed] = createSignal<string>();
-  const sprite = () => props.pokemon.sprite ?? defaultForm.get(props.pokemon.dex)?.sprite;
-  const fallback = () => !props.pokemon.sprite;
-  return (
-    <div class="pk-member">
-      <Show when={sprite() && failed() !== sprite()} fallback={<span class="pk-sprite-placeholder" aria-hidden="true">◇</span>}>
-        <img src={spriteRoot + sprite()} alt={fallback() ? "Sprite da forma padrão" : ""} width="58" height="58"
-          onError={() => setFailed(sprite() ?? undefined)} />
-      </Show>
-      <div>
-        <strong>{props.pokemon.name}</strong>
-        <p class="muted">#{String(props.pokemon.dex).padStart(4, "0")} · {generations[props.pokemon.generation - 1].name}</p>
-        <div class="pk-tags"><For each={props.pokemon.types}>{(type) => <TypeTag type={type} />}</For></div>
-      </div>
-    </div>
-  );
-}
+import { PokemonCard } from "./PokemonCard";
 
 export function PokemonTeams(props: {
   game: Game;
@@ -37,6 +14,7 @@ export function PokemonTeams(props: {
   resetTeam: (player: Player) => void;
   resetGame: () => void;
   undo: () => void;
+  openDex: (pokemon: Pokemon, opener: HTMLButtonElement) => void;
 }) {
   const [copyStatus, setCopyStatus] = createSignal("");
   const [showText, setShowText] = createSignal(false);
@@ -83,10 +61,14 @@ export function PokemonTeams(props: {
             <ul class="pk-roster">
               <For each={player.team} fallback={<li class="muted pk-empty-team">Equipe vazia</li>}>{(member) => (
                 <li>
-                  <PokemonCard pokemon={byPokemonId.get(member.pokemonId)!} />
-                  <button class="text-button pk-remove" disabled={props.busy}
-                    aria-label={`Remover ${byPokemonId.get(member.pokemonId)!.name} da equipe de ${player.name}`}
-                    onClick={() => props.removeMember(player.id, member.drawId)}>Remover</button>
+                  <PokemonCard pokemon={byPokemonId.get(member.pokemonId)!} showBST />
+                  <div class="pk-actions">
+                    <button class="text-button" aria-haspopup="dialog" aria-label={`Ver ${byPokemonId.get(member.pokemonId)!.name} na Pokédex`}
+                      onClick={(event) => props.openDex(byPokemonId.get(member.pokemonId)!, event.currentTarget)}>Pokédex</button>
+                    <button class="text-button pk-remove" disabled={props.busy}
+                      aria-label={`Remover ${byPokemonId.get(member.pokemonId)!.name} da equipe de ${player.name}`}
+                      onClick={() => props.removeMember(player.id, member.drawId)}>Remover</button>
+                  </div>
                 </li>
               )}</For>
             </ul>
