@@ -50,6 +50,7 @@ export type DexDetails = {
 };
 
 export const statNames = ["HP", "Ataque", "Defesa", "Ataque Especial", "Defesa Especial", "Velocidade"];
+export const BASE_STAT_SCALE = 255;
 export const getBaseStats = new Map(pokedex.map(({ id }, i) => [id, index.stats[i]]));
 export const bst = (stats: readonly number[]) => stats.reduce((total, value) => total + value, 0);
 export const getBST = (id: string) => bst(getBaseStats.get(id) ?? []);
@@ -66,11 +67,12 @@ export const formsOf = (pokemon: Pokemon) => dexForms.get(pokemon.dex) ?? [];
 export const speciesOf = (pokemon: Pokemon) => defaultForm.get(pokemon.dex) ?? pokemon;
 
 export const multiplierOrder = [4, 2, 1, 0.5, 0.25, 0] as const;
-type Multiplier = typeof multiplierOrder[number];
+export type Multiplier = typeof multiplierOrder[number];
+export const typeEffectiveness = (attack: PokemonType, defense: PokemonType) => index.efficacy[attack][defense] / 100;
 export function defensiveProfile(defending: readonly PokemonType[]) {
   const buckets: Record<Multiplier, PokemonType[]> = { 4: [], 2: [], 1: [], 0.5: [], 0.25: [], 0: [] };
   for (const attack of allTypes) {
-    const value = defending.reduce((multiplier, defense) => multiplier * index.efficacy[attack][defense] / 100, 1);
+    const value = defending.reduce((multiplier, defense) => multiplier * typeEffectiveness(attack, defense), 1);
     buckets[value as Multiplier].push(attack);
   }
   return buckets;
