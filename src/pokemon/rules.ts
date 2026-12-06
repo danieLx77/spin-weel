@@ -3,6 +3,8 @@ import {
   type Pokemon, type PokemonType,
 } from "./catalog.ts";
 
+import type { ChallengeHistory, ChallengeProgress } from "./challenge-state.ts";
+
 export const STORAGE_KEY = "volta:pokemon:v1";
 export const MAX_TEAM_SIZE = 30;
 
@@ -31,6 +33,8 @@ export type Round = {
   generation: number | null;
   type: PokemonType | null;
   result: string | null;
+  draft?: string[];
+  choice?: string;
 };
 export type TeamMember = { drawId: string; pokemonId: string; drawnType?: PokemonType };
 export type Player = { id: string; name: string; team: TeamMember[] };
@@ -38,6 +42,7 @@ export type HistoryEntry = TeamMember & {
   playerId: string;
   playerName: string;
   date: string;
+  challenge?: ChallengeHistory;
 };
 export type Game = {
   version: 1;
@@ -47,6 +52,7 @@ export type Game = {
   filters: Filters;
   round: Round;
   history: HistoryEntry[];
+  challenge?: ChallengeProgress;
 };
 
 export const newRound = (mode: Round["mode"] = null): Round => ({
@@ -209,7 +215,13 @@ export function updateTeams(game: Game, players: Player[], teamSize = game.teamS
   };
 }
 
-export function restoreGame(raw: string | null): Game {
+function validClassicRound(game: Game) {
+  return (game.round.generation === null || game.filters.generations.includes(game.round.generation)) &&
+    (game.round.type === null || !!game.round.generation && availableTypes(game).includes(game.round.type)) &&
+    (game.round.result === null || eligiblePokemon(game).some((p) => p.id === game.round.result));
+}
+
+export function restoreGame(raw: string | null, validRound = validClassicRound): Game {
   if (raw === null) return newGame();
   const game = JSON.parse(raw) as Game;
   if (game?.filters && game.filters.uniqueDrawnType === undefined) game.filters.uniqueDrawnType = false;
@@ -231,9 +243,7 @@ export function restoreGame(raw: string | null): Game {
       !Array.isArray(game.filters.types) || !game.filters.types.every((type) => allTypes.includes(type)) ||
       !["all", "first", "last"].includes(game.filters.stage) ||
       !game.round || ![null, "starter", "normal"].includes(game.round.mode) ||
-      (game.round.generation !== null && !game.filters.generations.includes(game.round.generation)) ||
-      (game.round.type !== null && (!game.round.generation || !availableTypes(game).includes(game.round.type))) ||
-      (game.round.result !== null && !eligiblePokemon(game).some((p) => p.id === game.round.result))) {
+      !validRound(game)) {
     throw new Error("O progresso do Modo Pokémon não pôde ser lido.");
   }
   return game;
