@@ -1,12 +1,13 @@
 import { sectorLayout, weightedRotation, pinBoundary } from "./weighted.mjs";
 import { sameWheelAppearance } from "./render-state.mjs";
 import { prepareWheelSound, playWheelClick } from "./sound";
-import { createEffect, onCleanup, onMount } from "solid-js";
+import { createEffect, onCleanup, onMount, type JSX } from "solid-js";
 import { spinProgress, labelColor } from "./logic.mjs";
 import { runSpin } from "./spin-clock.mjs";
 import { pointerDeflection } from "./pointer-motion.mjs";
 export type WheelOption = { id: string; label: string; color: string; weight?: number };
 export type WheelHandle = { spin: (index: number) => Promise<boolean> };
+export type WheelAppearance = { rim: string; well: string; pin: string; colors: readonly string[] };
 export function Wheel(props: {
   options: WheelOption[];
   name: string;
@@ -14,6 +15,12 @@ export function Wheel(props: {
   duration: number;
   mystery: boolean;
   hideLabels?: boolean;
+  appearance?: WheelAppearance;
+  center?: JSX.Element;
+  tick?: () => void;
+  still?: boolean;
+  largeLabels?: boolean;
+  selectedId?: string | null;
   disabled: boolean;
   onSpin: () => void;
   register: (handle: WheelHandle) => void;
@@ -26,32 +33,38 @@ export function Wheel(props: {
   let previousMystery: boolean | undefined;
   let previousHideLabels: boolean | undefined;
   let previousOptions: WheelOption[] | undefined;
+  let previousAppearance: WheelAppearance | undefined;
   let finish: ((completed: boolean) => void) | undefined;
   let cancelSpin: (() => void) | undefined;
   createEffect(() => {
     const options = props.options;
     const mystery = props.mystery;
     const hideLabels = props.hideLabels;
+    const appearance = props.appearance;
+    const sameOptions = sameWheelAppearance(previousOptions, options);
     if (
       !canvas ||
       busy ||
-      (sameWheelAppearance(previousOptions, options) &&
-        mystery === previousMystery && hideLabels === previousHideLabels)
+      (sameOptions && mystery === previousMystery &&
+        hideLabels === previousHideLabels && appearance === previousAppearance)
     )
       return;
+    if (!sameOptions || mystery !== previousMystery || hideLabels !== previousHideLabels) {
+      angle = 0;
+      canvas.style.transform = "rotate(0deg)";
+    }
     previousMystery = mystery;
     previousHideLabels = hideLabels;
     previousOptions = options;
-    angle = 0;
-    canvas.style.transform = "rotate(0deg)";
+    previousAppearance = appearance;
     const ctx = canvas.getContext("2d")!;
     canvas.width = canvas.height = 1000;
     ctx.clearRect(0, 0, 1000, 1000);
-    ctx.fillStyle = "#d4d4d8";
+    ctx.fillStyle = appearance?.rim ?? "#d4d4d8";
     ctx.beginPath();
     ctx.arc(500, 500, 495, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#e8e3ee";
+    ctx.fillStyle = appearance?.well ?? "#e8e3ee";
     ctx.beginPath();
     ctx.arc(500, 500, 469, 0, Math.PI * 2);
     ctx.fill();
@@ -63,7 +76,8 @@ export function Wheel(props: {
       ctx.moveTo(500, 500);
       ctx.arc(500, 500, 468, start, start + slice);
       ctx.closePath();
-      ctx.fillStyle = o.color;
+      const color = appearance?.colors[i] ?? o.color;
+      ctx.fillStyle = color;
       ctx.fill();
       ctx.strokeStyle = "#ffffffa0";
       ctx.lineWidth = 2;
@@ -72,8 +86,9 @@ export function Wheel(props: {
         ctx.save();
         ctx.translate(500, 500);
         ctx.rotate(start + slice / 2);
-        ctx.fillStyle = labelColor(o.color);
-        ctx.font = `700 ${options.length > 24 ? 23 : options.length > 12 ? 30 : 40}px system-ui`;
+        ctx.fillStyle = labelColor(color);
+        const size = options.length > 24 ? 23 : options.length > 12 ? 30 : 40;
+        ctx.font = `700 ${props.largeLabels ? size * 1.7 : size}px system-ui`;
         ctx.textAlign = "right";
         ctx.textBaseline = "middle";
         ctx.fillText(
@@ -84,7 +99,7 @@ export function Wheel(props: {
               : o.label,
           427,
           0,
-          330,
+          props.largeLabels ? 286 : 330,
         );
         ctx.restore();
       }
@@ -99,18 +114,26 @@ export function Wheel(props: {
       ctx.fill();
       ctx.beginPath();
       ctx.arc(x, y, Math.min(7, 1100 / options.length), 0, Math.PI * 2);
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = appearance?.pin ?? "#ffffff";
       ctx.fill();
       ctx.strokeStyle = "#71717a";
       ctx.lineWidth = 2;
       ctx.stroke();
     });
   });
+  createEffect(() => {
+    const selected = props.selectedId;
+    if (!canvas || busy || selected === undefined) return;
+    const options = props.options;
+    const index = options.findIndex((option) => option.id === selected);
+    angle = index < 0 ? 0 : weightedRotation(0, index, options) % 360;
+    canvas.style.transform = `rotate(${angle}deg)`;
+  });
   onMount(() =>
     props.register({
       spin(index) {
         if (busy || props.options.length < 1) return Promise.resolve(false);
-        prepareWheelSound();
+        if (!props.tick) prepareWheelSound();
         busy = true;
         const from = angle,
           to = weightedRotation(from, index, props.options);
@@ -133,11 +156,12 @@ export function Wheel(props: {
               };
             },
             onFrame: (t: number, now: number) => {
+              if (props.still) return;
               angle = from + (to - from) * spinProgress(t);
               canvas.style.transform = `rotate(${angle}deg)`;
               const boundary = pinBoundary(angle, sectors);
               if (boundary !== previousBoundary && t < 1) {
-                playWheelClick();
+                (props.tick ?? playWheelClick)();
                 lastHit = now;
                 previousBoundary = boundary;
               }
@@ -182,6 +206,7 @@ export function Wheel(props: {
           disabled={props.disabled}
           onClick={() => { if (!busy && !props.disabled) props.onSpin(); }}
         >
+          {props.center}
         </button>
       </div>
     </div>

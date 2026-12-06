@@ -29,6 +29,7 @@ export function PokemonCard(props: { pokemon: Pokemon }) {
 export function PokemonTeams(props: {
   game: Game;
   busy: boolean;
+  resetDisabled: boolean;
   add: () => void;
   rename: (id: string, name: string) => void;
   remove: (id: string) => void;
@@ -100,7 +101,7 @@ export function PokemonTeams(props: {
       </div>
       <div class="pk-actions pk-team-footer">
         <button class="secondary-button" disabled={props.busy || !props.game.history.length} onClick={props.undo}>Desfazer última confirmação</button>
-        <button class="secondary-button danger" disabled={props.busy} onClick={props.resetGame}>Reiniciar dinâmica</button>
+        <button class="secondary-button danger" disabled={props.resetDisabled} onClick={props.resetGame}>Reiniciar dinâmica</button>
       </div>
       <details class="pk-history">
         <summary>Histórico de confirmações ({props.game.history.length})</summary>

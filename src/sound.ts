@@ -84,3 +84,45 @@ export function setWheelVolume(value: number) {
   volume = Math.max(0, Math.min(1, value));
   setWheelSound(enabled);
 }
+
+// Use the same unlocked context and master output as the traditional wheels.
+export function playWheelTones(
+  tones: readonly (readonly [offset: number, frequency: number, duration: number])[],
+  level: number,
+) {
+  if (!enabled || !context || context.state !== "running" || !output || document.hidden) return;
+  const audio = context;
+  const channel = audio.createGain();
+  channel.gain.value = level * 0.55;
+  channel.connect(output);
+  const voices = new Set<OscillatorNode>();
+  const stop = () => {
+    channel.disconnect();
+    for (const voice of voices) voice.stop();
+  };
+  try {
+    for (const [offset, frequency, duration] of tones) {
+      const start = audio.currentTime + offset;
+      const voice = audio.createOscillator();
+      const envelope = audio.createGain();
+      voice.frequency.value = frequency;
+      envelope.gain.setValueAtTime(0.001, start);
+      envelope.gain.exponentialRampToValueAtTime(0.68, start + 0.008);
+      envelope.gain.exponentialRampToValueAtTime(0.001, start + duration);
+      voice.connect(envelope).connect(channel);
+      voice.start(start);
+      voices.add(voice);
+      voice.onended = () => {
+        voices.delete(voice);
+        voice.disconnect();
+        envelope.disconnect();
+        if (!voices.size) channel.disconnect();
+      };
+      voice.stop(start + duration);
+    }
+  } catch {
+    stop();
+    return;
+  }
+  return stop;
+}

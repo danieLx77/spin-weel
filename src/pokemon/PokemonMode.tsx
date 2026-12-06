@@ -1,44 +1,64 @@
-import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { batch, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { Wheel, type WheelHandle, type WheelOption } from "../Wheel";
 import { optionColors, randomIndex } from "../logic.mjs";
 import { cacheLoadedFeatures } from "../offline-feature";
 import { writeSnapshot } from "../persistence.mjs";
+import { playWheelTones, prepareWheelSound } from "../sound";
 import { allTypes, byPokemonId, generations, types, type PokemonType } from "./catalog";
 import {
   availableTypes, complete, confirmResult, currentPlayer, drawMode, eligiblePokemon,
   filterControls, MAX_TEAM_SIZE, newGame, newRound, resolveRound, restoreGame, STORAGE_KEY, undoResult,
   updateTeams, type Filters, type Game, type Player, type Round,
 } from "./rules";
-import { PokemonCard, PokemonTeams, TypeTag } from "./PokemonTeams";
+import { PokemonTeams, TypeTag } from "./PokemonTeams";
+import {
+  APPEARANCE_KEY, captureDurations, defaultAppearance, readAppearance, themes, wheelColors,
+  wheelNames, wheelSteps, type Appearance, type ThemeId, type WheelStep,
+} from "./appearance";
+import { pokemonAudio } from "./audio";
+import { createCapture, type CapturePhase } from "./capture";
+import { BallMark, PokemonAppearance } from "./PokemonAppearance";
+import { PokemonReveal } from "./PokemonReveal";
 import "./pokemon.css";
 
-type Step = "generation" | "type" | "result";
 const generationColors = optionColors(generations.length);
-const stepNames: Record<Step, string> = {
-  generation: "Geração",
-  type: "Tipo",
-  result: "Pokémon",
-};
 
 function PokemonWheel(props: {
-  step: Step;
+  step: WheelStep;
   options: WheelOption[];
   active: boolean;
   busy: boolean;
+  reduced: boolean;
+  concealed: boolean;
+  theme: ThemeId;
+  tick: () => void;
   selected: string;
+  selectedId: string | null;
   disabledText: string;
   register: (handle: WheelHandle) => void;
   spin: () => void;
 }) {
-  const name = () => stepNames[props.step];
+  const name = () => wheelNames[props.step];
+  const appearance = createMemo(() => {
+    const theme = themes[props.theme];
+    if ("rim" in theme) return {
+      rim: theme.rim, well: theme.well, pin: theme.pin,
+      colors: wheelColors(props.step, props.theme, props.options.map((option) => option.color)),
+    };
+  });
+  const state = () => props.selected ? "complete" : props.active ? "ready" : "waiting";
   return (
-    <section class="pk-wheel-card" classList={{ "pk-current": props.active }}>
+    <section class="pk-wheel-card" data-theme={props.theme} data-state={state()} classList={{ "pk-current": props.active }}>
       <h3>{name()}</h3>
       <output class="pk-wheel-result">{props.selected || props.disabledText}</output>
-      <Wheel name={name()} options={props.options} duration={2000}
-        reduced={matchMedia("(prefers-reduced-motion: reduce)").matches} mystery={false}
-        hideLabels={props.step === "result" && props.options.length > 24}
-        disabled={props.busy || !props.active || !props.options.length} register={props.register} onSpin={props.spin} />
+      <div class="pk-wheel-display" classList={{ "pk-wheel-concealed": props.concealed }}>
+        <Wheel name={name()} options={props.options} duration={2000} largeLabels selectedId={props.selectedId}
+          reduced={props.reduced} still={props.reduced} mystery={false}
+          hideLabels={props.step === "result" && props.options.length > 24}
+          appearance={appearance()} center={props.theme === "classic" ? undefined : <BallMark theme={props.theme} />}
+          tick={props.tick} disabled={props.busy || !props.active || !props.options.length}
+          register={props.register} onSpin={props.spin} />
+      </div>
       <button class="secondary-button" disabled={props.busy || !props.active || !props.options.length} onClick={props.spin}>
         Girar {name().toLowerCase()}
       </button>
@@ -116,7 +136,7 @@ function PokemonSettings(props: {
   );
 }
 
-export default function PokemonMode(props: { close: () => void }) {
+export default function PokemonMode(props: { close: () => void; globalSound: boolean }) {
   onMount(cacheLoadedFeatures);
   let saved: string | null = null;
   let initial = newGame();
@@ -132,18 +152,87 @@ export default function PokemonMode(props: { close: () => void }) {
   const [game, setGame] = createSignal(initial);
   const [busy, setBusy] = createSignal(false);
   const [notice, setNotice] = createSignal("");
-  const handles: Partial<Record<Step, WheelHandle>> = {};
+  const handles: Partial<Record<WheelStep, WheelHandle>> = {};
+  const [appearance, setAppearance] = createSignal(defaultAppearance());
+  const [appearanceError, setAppearanceError] = createSignal(false);
+  try { setAppearance(readAppearance(localStorage.getItem(APPEARANCE_KEY))); }
+  catch { setAppearanceError(true); }
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const [reduced, setReduced] = createSignal(motion.matches);
+  const [phase, setPhase] = createSignal<CapturePhase>(initial.round.result ? "revealed" : "idle");
+  const capturing = () => phase() === "capturing";
+  const locked = () => busy() || capturing();
+  const audio = pokemonAudio({
+    settings: () => ({ sound: appearance().sound && props.globalSound, volume: appearance().volume }),
+    prepare: prepareWheelSound, emit: playWheelTones,
+  });
+  let revealAnchor: HTMLDivElement | undefined;
+  const capture = createCapture({
+    change: (next) => {
+      const restoreFocus = next === "revealed" && revealAnchor?.contains(document.activeElement);
+      setPhase(next);
+      if (restoreFocus) queueMicrotask(() => revealAnchor?.querySelector<HTMLButtonElement>("[data-confirm]")?.focus());
+    },
+    cue: audio.play, stopSound: audio.stop, restored: !!initial.round.result,
+  });
+  const changeMotion = (event: MediaQueryListEvent) => {
+    setReduced(event.matches);
+    if (event.matches) capture.skip();
+  };
+  motion.addEventListener("change", changeMotion);
+  let disposed = false;
+  let transitionTimer: ReturnType<typeof setTimeout> | undefined;
+  let endTransition: (() => void) | undefined;
+  onCleanup(() => {
+    disposed = true;
+    motion.removeEventListener("change", changeMotion);
+    clearTimeout(transitionTimer);
+    endTransition?.();
+    capture.reset();
+  });
 
-  function update(next: Game) {
-    setGame(next);
-    if (holdStorage) return;
+  function persist(next: Game) {
+    if (holdStorage) return false;
     try {
       saved = writeSnapshot(localStorage, STORAGE_KEY, saved, JSON.stringify(next));
       setStorageError("");
+      return true;
     } catch {
       setStorageError(localStorageChanged()
         ? "Outra aba alterou esta dinâmica. Recarregue para acessar o progresso salvo."
         : "O navegador não conseguiu salvar o progresso. Mantenha esta aba aberta para continuar.");
+      return false;
+    }
+  }
+
+  function update(next: Game, animate = false) {
+    const previous = game();
+    if (next === previous) return;
+    const resultChanged = previous.round.result !== next.round.result || previous.currentId !== next.currentId;
+    const newResult = !!next.round.result && resultChanged;
+    const stored = persist(next);
+    batch(() => {
+      if (previous.round.result && resultChanged) capture.reset();
+      setGame(next);
+      if (newResult) capture.start(next.round.result, animate && stored ? appearance().capture : "off", reduced());
+    });
+    if (newResult && animate) queueMicrotask(() => {
+      const anchor = revealAnchor;
+      if (!disposed && result()?.id === next.round.result && anchor &&
+          anchor.getBoundingClientRect().bottom > window.innerHeight) {
+        anchor.scrollIntoView({ block: "nearest" });
+      }
+    });
+  }
+
+  function updateAppearance(next: Appearance) {
+    audio.stop();
+    setAppearance(next);
+    try {
+      localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next));
+      setAppearanceError(false);
+    } catch {
+      setAppearanceError(true);
     }
   }
 
@@ -159,7 +248,7 @@ export default function PokemonMode(props: { close: () => void }) {
   const ready = () => game().filters.generations.length > 0 && availableTypes(game()).length > 0;
   const candidates = createMemo(() => eligiblePokemon(game()));
   const result = () => byPokemonId.get(round().result ?? "");
-  const step = (): Step | undefined => {
+  const step = (): WheelStep | undefined => {
     if (done() || !ready() || result()) return;
     if (!round().generation) return "generation";
     if (!round().type) return "type";
@@ -176,12 +265,23 @@ export default function PokemonMode(props: { close: () => void }) {
     }),
   };
 
-  function updateRound(next: Round) {
-    update(resolveRound({ ...game(), round: next }));
+  function updateRound(next: Round, animate = false) {
+    update(resolveRound({ ...game(), round: next }), animate);
+  }
+
+  function waitForTransition() {
+    return new Promise<void>((resolve) => {
+      endTransition = resolve;
+      transitionTimer = setTimeout(() => {
+        endTransition = undefined;
+        resolve();
+      }, 230);
+    });
   }
 
   async function run(automatic: boolean) {
-    if (busy() || !step()) return;
+    if (locked() || !step()) return;
+    audio.unlock();
     setBusy(true);
     setNotice("");
     try {
@@ -192,16 +292,24 @@ export default function PokemonMode(props: { close: () => void }) {
         const index = randomIndex(options.length);
         const handle = handles[current];
         if (!handle) throw new Error("Roleta indisponível");
-        if (!await handle.spin(index)) break;
+        audio.play("start");
+        if (!await handle.spin(index) || disposed) break;
         const winner = options[index].id;
-        if (current === "generation") updateRound({ ...round(), generation: Number(winner) });
-        else if (current === "type") updateRound({ ...round(), type: winner as PokemonType });
-        else updateRound({ ...round(), result: winner });
-      } while (automatic);
+        const nextRound = current === "generation" ? { ...round(), generation: Number(winner) }
+          : current === "type" ? { ...round(), type: winner as PokemonType }
+            : { ...round(), result: winner };
+        const next = resolveRound({ ...game(), round: nextRound });
+        if (next.round.result) audio.play("stop");
+        update(next, true);
+        if (step()) {
+          audio.play("step");
+          if (automatic) await waitForTransition();
+        } else if (!next.round.result) audio.play("stop");
+      } while (automatic && !disposed);
     } catch {
       setNotice("Não foi possível concluir o giro. Tente novamente.");
     } finally {
-      setBusy(false);
+      if (!disposed) setBusy(false);
     }
   }
 
@@ -211,19 +319,37 @@ export default function PokemonMode(props: { close: () => void }) {
   }
 
   function restart() {
+    if (busy()) return;
     if (!confirm("Reiniciar a dinâmica? As equipes, o histórico e as configurações serão apagados.")) return;
     if (holdStorage && !localStorageChanged()) holdStorage = false;
     setNotice("");
+    capture.reset();
     update(newGame());
+  }
+
+  function addToTeam() {
+    if (locked() || !result()) return;
+    const current = player();
+    const next = confirmResult(game(), crypto.randomUUID(), new Date().toISOString());
+    if (next === game()) return;
+    audio.unlock();
+    update(next);
+    audio.play(current.team.length + 1 === next.teamSize ? "team" : "confirm");
   }
 
   const selected = {
     generation: () => generations.find(({ id }) => id === round().generation)?.name ?? "",
     type: () => round().type ? types[round().type!].name : "",
-    result: () => result()?.name ?? "",
+    result: () => capturing() ? "" : result()?.name ?? "",
+  };
+  const selectedId = {
+    generation: () => round().generation === null ? null : String(round().generation),
+    type: () => round().type,
+    result: () => round().result,
   };
   const empty = () => !!round().type && !candidates().length;
   const stageText = () => {
+    if (capturing()) return "Captura em andamento…";
     if (!game().filters.generations.length) return "Selecione pelo menos uma geração nos filtros.";
     if (!availableTypes(game()).length) return mode() === "starter"
       ? "Selecione Planta, Fogo ou Água nos filtros para sortear um inicial."
@@ -232,7 +358,7 @@ export default function PokemonMode(props: { close: () => void }) {
         : "Selecione pelo menos um tipo nos filtros.";
     if (result()) return "Confirme o Pokémon para continuar.";
     if (empty()) return "Nenhum Pokémon elegível para esta combinação. Reinicie a rodada ou ajuste os filtros.";
-    return `Gire a roleta de ${stepNames[step()!].toLowerCase()}.`;
+    return `Gire a roleta de ${wheelNames[step()!].toLowerCase()}.`;
   };
 
   return (
@@ -257,16 +383,19 @@ export default function PokemonMode(props: { close: () => void }) {
                     onClick={() => { if (mode() !== value) updateRound(newRound(value)); }}>{label}</button>
                 )}</For>
               </div>
-              <button class="primary" disabled={busy() || !step()} onClick={() => void run(true)}>Sortear automaticamente</button>
+              <button class="primary" disabled={locked() || !step()} onClick={() => void run(true)}>Sortear automaticamente</button>
             </div>
           </div>
           <Show when={notice()}><p class="pk-status" role="alert">{notice()}</p></Show>
           <div class="pk-wheels">
-            <For each={["generation", "type", "result"] as const}>{(key) => (
+            <For each={wheelSteps}>{(key) => (
               <Show when={key !== "result" || mode() === "normal"}>
                 <PokemonWheel step={key} options={wheelOptions[key]()} active={step() === key}
-                  busy={busy()} selected={selected[key]()}
-                  disabledText={key === "result" && round().type ? `${candidates().length} elegíveis` : "Aguardando sorteio"}
+                  busy={locked()} selected={selected[key]()} selectedId={selectedId[key]()}
+                  reduced={reduced()} theme={appearance().wheels[key]}
+                  concealed={key === "result" && capturing()} tick={() => audio.play("tick")}
+                  disabledText={key === "result" && round().type
+                    ? capturing() ? "Capturando…" : `${candidates().length} elegíveis` : "Aguardando sorteio"}
                   register={(handle) => handles[key] = handle} spin={() => void run(false)} />
               </Show>
             )}</For>
@@ -278,16 +407,16 @@ export default function PokemonMode(props: { close: () => void }) {
             </details>
           </Show>
           <Show when={result()} keyed>{(pokemon) => (
-            <div class="pk-result" aria-label="Pokémon sorteado">
-              <PokemonCard pokemon={pokemon} />
-              <button class="primary" disabled={busy()} onClick={() => update(
-                confirmResult(game(), crypto.randomUUID(), new Date().toISOString()),
-              )}>Adicionar à equipe</button>
+            <div ref={revealAnchor}>
+              <PokemonReveal pokemon={pokemon} player={player().name} position={player().team.length + 1}
+                teamSize={game().teamSize} capturing={capturing()} duration={captureDurations[appearance().capture]}
+                theme={appearance().wheels.result} skip={capture.skip} confirm={addToTeam}
+                discard={() => updateRound(newRound(round().mode))} />
             </div>
           )}</Show>
           <details class="pk-manual">
             <summary>Usar geração e tipo de outra roleta</summary>
-            <fieldset disabled={busy()} class="pk-settings-row">
+            <fieldset disabled={locked()} class="pk-settings-row">
               <label>Geração
                 <select onChange={(e) => updateRound({
                   ...newRound(round().mode), generation: Number(e.currentTarget.value) || null,
@@ -299,9 +428,10 @@ export default function PokemonMode(props: { close: () => void }) {
                 </select>
               </label>
               <label>Tipo
-                <select disabled={!round().generation} onChange={(e) => updateRound({
-                  ...round(), type: (e.currentTarget.value || null) as PokemonType | null, result: null,
-                })}>
+                <select disabled={!round().generation} onChange={(e) => {
+                  audio.unlock();
+                  updateRound({ ...round(), type: (e.currentTarget.value || null) as PokemonType | null, result: null }, true);
+                }}>
                   <option value="" selected={round().type === null}>Selecione o tipo</option>
                   <For each={availableTypes(game())}>{(type) => (
                     <option value={type} selected={round().type === type}>{types[type].name}</option>
@@ -310,7 +440,7 @@ export default function PokemonMode(props: { close: () => void }) {
               </label>
             </fieldset>
           </details>
-          <Show when={round().generation}>
+          <Show when={round().generation && (!result() || capturing())}>
             <button class="secondary-button pk-reroll" disabled={busy()} onClick={() => updateRound(newRound(round().mode))}>
               {empty() ? "Reiniciar rodada" : "Descartar rodada"}
             </button>
@@ -318,7 +448,9 @@ export default function PokemonMode(props: { close: () => void }) {
         </section>
       </Show>
 
-      <PokemonSettings filters={game().filters} busy={busy()} teamSize={game().teamSize}
+      <PokemonAppearance value={appearance()} disabled={locked()} globalSound={props.globalSound}
+        storageError={appearanceError()} update={updateAppearance} preview={() => { audio.unlock(); audio.play("reveal"); }} />
+      <PokemonSettings filters={game().filters} busy={locked()} teamSize={game().teamSize}
         minimumTeamSize={Math.max(1, ...game().players.map(({ team }) => team.length))}
         setTeamSize={(size) => changeTeams(game().players, size)} setFilters={(filters) => {
           setNotice("");
@@ -331,7 +463,7 @@ export default function PokemonMode(props: { close: () => void }) {
           update(next);
         }} />
 
-      <PokemonTeams game={game()} busy={busy()} add={() => {
+      <PokemonTeams game={game()} busy={locked()} resetDisabled={busy()} add={() => {
         const labels = new Set(game().players.map(({ name }) => name));
         let number = game().players.length + 1;
         while (labels.has(`Jogador ${number}`)) number++;

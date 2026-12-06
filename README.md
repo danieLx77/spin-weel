@@ -43,6 +43,16 @@ As gerações e os tipos ativos definem as duas primeiras roletas. Por padrão, 
 
 Em **Filtros e configurações**, a opção **Retirar tipos já sorteados na equipe (modo Normal)** retira da roleta o tipo usado para confirmar cada Pokémon da equipe atual. Para membros salvos antes dessa opção, vale o tipo do trio inicial ou o tipo principal da espécie.
 
+### Aparência, captura e som
+
+Em **Aparência e experiência**, escolha individualmente o tema de cada roleta. O padrão é Poké Ball na geração, Great Ball (Super Ball) no tipo e Ultra Ball no Pokémon. A opção **Tradicional** recupera a aparência original da roda. O tema altera a moldura, o ponteiro e o botão central. A roleta de tipos sempre mantém as cores do catálogo. O botão central e os botões externos giram a etapa disponível e podem ser acionados pelo teclado.
+
+No modo Normal, a captura começa após a roleta de Pokémon. No modo Inicial, começa assim que a geração e o tipo definem o inicial, inclusive quando informados manualmente. A captura completa dura 3,4 s, a rápida dura 1,45 s e a opção desativada revela de imediato. **Pular animação** revela o mesmo Pokémon. Com a preferência de movimento reduzido do sistema, as roletas mostram o setor de destino ao fim da etapa e a captura é imediata. O cartão mostra o Pokémon, seus tipos, o jogador e a posição na equipe. Só **Adicionar à equipe** confirma o sorteio e passa a vez. Reabrir o modo ou recarregar durante a captura exibe o resultado já salvo para confirmação.
+
+Os efeitos sonoros são originais, sintetizados em Web Audio após a interação com a página. Os sons do modo têm ativação, volume e prévia próprios e respeitam o silenciamento e o volume global. As preferências deste modo são salvas neste navegador. **Restaurar aparência padrão** redefine essas preferências sem apagar equipes, filtros ou histórico.
+
+As ilustrações geométricas das bolas e as animações são implementadas em CSS, e as roletas usam o Canvas existente. O código e os efeitos originais acompanham a [licença do projeto](LICENSE). Os nomes, designs de Pokébolas e Pokémon pertencem a seus respectivos titulares. As fontes dos dados e sprites estão abaixo. Temas, captura e áudio funcionam offline depois que o Modo Pokémon é aberto online e seus recursos entram no cache. Se um sprite estiver indisponível, o cartão usa um marcador visual e mantém os dados do Pokémon.
+
 ### Base de dados e atualização
 
 O catálogo estático versionado em `src/pokemon/catalog.json` acompanha o site. A geração padrão vem da espécie. Para variantes, vale a geração de estreia da forma. Os tipos e caminhos evolutivos seguem o recorte atual das gerações I a IX da PokéAPI, inclusive evoluções adicionadas depois da estreia da espécie. A lista segue introdução nacional e tipos atuais, sem recorte por disponibilidade em uma versão específica do jogo.

@@ -2227,7 +2227,7 @@ function App() {
         </main>
       }>
         <Suspense fallback={<main class="pokemon-loading"><p role="status">Carregando o Modo Pokémon…</p></main>}>
-          <PokemonMode close={() => changeExperience(false)} />
+          <PokemonMode close={() => changeExperience(false)} globalSound={soundOn() && volume() > 0} />
         </Suspense>
       </ErrorBoundary>
     </Show>
