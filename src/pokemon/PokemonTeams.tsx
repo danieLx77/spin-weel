@@ -1,11 +1,15 @@
 import { createSignal, For, Show } from "solid-js";
-import { byPokemonId, type Pokemon } from "./catalog";
+import { byPokemonId, generations, types, type Pokemon } from "./catalog";
 import { complete, teamsText, type Game, type Player } from "./rules";
+import { challenges } from "./challenge-config";
 import { PokemonCard } from "./PokemonCard";
 
 export function PokemonTeams(props: {
   game: Game;
   busy: boolean;
+  rosterLocked: boolean;
+  membersLocked: boolean;
+  undoDisabled: boolean;
   resetDisabled: boolean;
   add: () => void;
   rename: (id: string, name: string) => void;
@@ -33,7 +37,7 @@ export function PokemonTeams(props: {
       <div class="pk-section-heading">
         <h2 id="pk-teams-title">{complete(props.game) ? "Equipes completas" : "Equipes"}</h2>
         <div class="pk-actions">
-          <button class="secondary-button" disabled={props.busy} onClick={props.add}>Adicionar jogador</button>
+          <button class="secondary-button" disabled={props.rosterLocked} onClick={props.add}>Adicionar jogador</button>
           <button class="secondary-button" disabled={!props.game.players.some((p) => p.team.length)} onClick={() => void copy()}>Copiar equipes</button>
         </div>
       </div>
@@ -65,7 +69,7 @@ export function PokemonTeams(props: {
                   <div class="pk-actions">
                     <button class="text-button" aria-haspopup="dialog" aria-label={`Ver ${byPokemonId.get(member.pokemonId)!.name} na Pokédex`}
                       onClick={(event) => props.openDex(byPokemonId.get(member.pokemonId)!, event.currentTarget)}>Pokédex</button>
-                    <button class="text-button pk-remove" disabled={props.busy}
+                    <button class="text-button pk-remove" disabled={props.membersLocked}
                       aria-label={`Remover ${byPokemonId.get(member.pokemonId)!.name} da equipe de ${player.name}`}
                       onClick={() => props.removeMember(player.id, member.drawId)}>Remover</button>
                   </div>
@@ -73,16 +77,16 @@ export function PokemonTeams(props: {
               )}</For>
             </ul>
             <div class="pk-actions">
-              <button class="text-button" disabled={props.busy || !player.team.length} onClick={() => props.resetTeam(player)}>Limpar equipe</button>
+              <button class="text-button" disabled={props.membersLocked || !player.team.length} onClick={() => props.resetTeam(player)}>Limpar equipe</button>
               <Show when={props.game.players.length > 2}>
-                <button class="text-button pk-remove" disabled={props.busy} onClick={() => props.remove(player.id)}>Remover jogador</button>
+                <button class="text-button pk-remove" disabled={props.rosterLocked} onClick={() => props.remove(player.id)}>Remover jogador</button>
               </Show>
             </div>
           </article>
         )}</For>
       </div>
       <div class="pk-actions pk-team-footer">
-        <button class="secondary-button" disabled={props.busy || !props.game.history.length} onClick={props.undo}>Desfazer última confirmação</button>
+        <button class="secondary-button" disabled={props.busy || props.undoDisabled || !props.game.history.length} onClick={props.undo}>Desfazer última confirmação</button>
         <button class="secondary-button danger" disabled={props.resetDisabled} onClick={props.resetGame}>Reiniciar dinâmica</button>
       </div>
       <details class="pk-history">
@@ -92,6 +96,15 @@ export function PokemonTeams(props: {
             <li>
               <strong>{byPokemonId.get(entry.pokemonId)?.name}</strong>
               <span>{props.game.players.find((p) => p.id === entry.playerId)?.name ?? entry.playerName}</span>
+              <Show when={entry.challenge}>{(draw) => (
+                <span class="pk-history-challenge">
+                  {challenges[draw().mode].name} · Rodada {draw().roundId} · {generations[draw().generation - 1]?.name}
+                  {" · "}{types[draw().type].name} · Sorteio por {draw().actorName}
+                  <Show when={draw().draft?.length}>
+                    <span> · Candidatos {draw().draft!.map((id) => byPokemonId.get(id)?.name).join(", ")}</span>
+                  </Show>
+                </span>
+              )}</Show>
               <time class="muted" datetime={entry.date}>{new Date(entry.date).toLocaleString("pt-BR")}</time>
             </li>
           )}</For>

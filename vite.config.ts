@@ -5,6 +5,15 @@ import tailwindcss from "@tailwindcss/vite";
 import { contentSecurityPolicy, securityHeaders } from "./security-policy.mjs";
 export default defineConfig({
   base: process.env.BASE_PATH || "/",
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.endsWith("/src/pokemon/catalog.json")) return "PokemonCatalog";
+        },
+      },
+    },
+  },
   plugins: [
     solid(),
     tailwindcss(),

@@ -4,13 +4,20 @@ import { optionColors, randomIndex } from "../logic.mjs";
 import { cacheLoadedFeatures } from "../offline-feature";
 import { writeSnapshot } from "../persistence.mjs";
 import { playWheelTones, prepareWheelSound } from "../sound";
-import { allTypes, byPokemonId, generations, types, type Pokemon, type PokemonType } from "./catalog";
+import { allTypes, byPokemonId, defaultForm, generations, types, type Pokemon, type PokemonType } from "./catalog";
 import {
-  availableTypes, complete, confirmResult, currentPlayer, drawMode, eligiblePokemon,
-  filterControls, MAX_TEAM_SIZE, newGame, newRound, resolveRound, restoreGame, STORAGE_KEY, undoResult,
-  updateTeams, type Filters, type Game, type Player, type Round,
+  complete, currentPlayer, filterControls, MAX_TEAM_SIZE, newGame, newRound, STORAGE_KEY,
+  type Filters, type Game, type Player, type Round,
 } from "./rules";
 import { PokemonTeams } from "./PokemonTeams";
+import { ChallengeRoundInfo, PokemonChallenges } from "./PokemonChallenges";
+import { PokemonDraft } from "./PokemonDraft";
+import { PRESET_KEY, readPresets, type ChallengeId, type ChallengePreset, type ChallengeSettings } from "./challenge-config";
+import {
+  abandonMirror, canDiscardTurn, confirmDraftChoice, confirmTurn, discardTurn, draftGroups, draftIdentity, draftSize, playableCombinations,
+  recipient, recordWheelResult, resolveTurn, restoreChallengeGame, roundProtected, sampleDraft, selectDraft,
+  setChallengeTarget, startChallenge, turnOptions, undoTurn, updateChallengeTeams,
+} from "./challenge-rules";
 import { TypeTag } from "./PokemonCard";
 import type { DexRequest } from "./PokemonDex";
 import {
@@ -74,6 +81,7 @@ function PokemonSettings(props: {
   busy: boolean;
   teamSize: number;
   minimumTeamSize: number;
+  maximumTeamSize: number;
   setFilters: (filters: Filters) => void;
   setTeamSize: (size: number) => void;
 }) {
@@ -92,10 +100,10 @@ function PokemonSettings(props: {
             </select>
           </label>
           <label>Tamanho máximo das equipes
-            <input type="number" min={props.minimumTeamSize} max={MAX_TEAM_SIZE} step="1"
+            <input type="number" min={props.minimumTeamSize} max={props.maximumTeamSize} step="1"
               value={props.teamSize} onChange={(e) => {
                 const size = e.currentTarget.valueAsNumber;
-                if (Number.isInteger(size) && size >= props.minimumTeamSize && size <= MAX_TEAM_SIZE) {
+                if (Number.isInteger(size) && size >= props.minimumTeamSize && size <= props.maximumTeamSize) {
                   props.setTeamSize(size);
                 } else {
                   e.currentTarget.value = String(props.teamSize);
@@ -146,11 +154,34 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
   let initialError = "";
   try {
     saved = localStorage.getItem(STORAGE_KEY);
-    initial = restoreGame(saved);
+    initial = restoreChallengeGame(saved);
   } catch {
     initialError = "Não foi possível ler o progresso do Modo Pokémon. Recarregue ou reinicie a dinâmica para criar um novo progresso.";
   }
   let holdStorage = Boolean(initialError);
+  let savedPresets: string | null = null;
+  let initialPresets: ChallengePreset[] = [];
+  let presetError = "";
+  try {
+    savedPresets = localStorage.getItem(PRESET_KEY);
+    initialPresets = readPresets(savedPresets);
+  } catch {
+    presetError = "Não foi possível ler os presets existentes. Seus dados salvos foram preservados.";
+  }
+  const [presets, setPresets] = createSignal(initialPresets);
+  const [presetsError, setPresetsError] = createSignal(presetError);
+  function updatePresets(next: ChallengePreset[]) {
+    if (presetError) return false;
+    try {
+      savedPresets = writeSnapshot(localStorage, PRESET_KEY, savedPresets, JSON.stringify(next));
+      setPresetsError("");
+      setPresets(next);
+      return true;
+    } catch {
+      setPresetsError("Não foi possível salvar os presets. Recarregue a página se outra aba os alterou.");
+      return false;
+    }
+  }
   const [storageError, setStorageError] = createSignal(initialError);
   const [game, setGame] = createSignal(initial);
   const [busy, setBusy] = createSignal(false);
@@ -225,12 +256,12 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
     }
   }
 
-  function update(next: Game, animate = false) {
+  function update(next: Game, animate = false, alreadyStored = false) {
     const previous = game();
     if (next === previous) return;
     const resultChanged = previous.round.result !== next.round.result || previous.currentId !== next.currentId;
     const newResult = !!next.round.result && resultChanged;
-    const stored = persist(next);
+    const stored = alreadyStored || persist(next);
     batch(() => {
       if (previous.round.result && resultChanged) capture.reset();
       setGame(next);
@@ -261,32 +292,53 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
     catch { return false; }
   }
 
-  const player = () => currentPlayer(game());
-  const mode = () => drawMode(game());
+  const actor = () => currentPlayer(game());
+  const player = () => recipient(game());
+  const view = createMemo(() => turnOptions(game()));
+  const mode = () => view().mode;
   const round = () => game().round;
   const done = () => complete(game());
-  const ready = () => game().filters.generations.length > 0 && availableTypes(game()).length > 0;
-  const candidates = createMemo(() => eligiblePokemon(game()));
+  const candidates = () => view().candidates;
+  const drawGroups = createMemo(() => draftSize(game()) ? draftGroups(candidates(), (pokemon) => draftIdentity(game(), pokemon)) : undefined);
   const result = () => byPokemonId.get(round().result ?? "");
+  const draft = () => round().draft;
+  const pendingChoice = () => !!draft() && !result();
+  const challenge = () => game().challenge;
+  const protectedRound = () => roundProtected(game());
+  const canDiscard = () => canDiscardTurn(game());
+  const shared = () => challenge()?.mirror;
+  const editLocked = () => locked() || protectedRound() || !!shared() || !!draft() || (!!challenge() && !!result());
+  const rosterLocked = () => editLocked() || !!challenge()?.settings.monotype || !!challenge()?.settings.regional;
+  const teamLimit = () => challenge()?.settings.rainbow === "all" && challenge()?.settings.monotype ? 1
+    : challenge() && challenge()?.settings.rainbow !== "off" ? 18 : MAX_TEAM_SIZE;
+  const targetLocked = () => locked() || !!round().type || (!!round().generation && !view().fixedGeneration);
+  const possibleStarter = createMemo(() => !challenge() || playableCombinations(game(), "starter").length > 0);
   const step = (): WheelStep | undefined => {
-    if (done() || !ready() || result()) return;
+    if (done() || !player() || !view().types.length || !view().generations.length || result() || draft()) return;
     if (!round().generation) return "generation";
     if (!round().type) return "type";
     if (mode() === "normal" && candidates().length) return "result";
   };
   const wheelOptions = {
-    generation: createMemo(() => generations.filter(({ id }) => game().filters.generations.includes(id))
+    generation: createMemo(() => generations.filter(({ id }) => view().generations.includes(id) || view().fixedGeneration === id)
       .map(({ id, name }) => ({ id: String(id), label: name, color: generationColors[id - 1] }))),
-    type: createMemo(() => availableTypes(game()).map((type) =>
+    type: createMemo(() => (view().fixedType ? [view().fixedType!] : view().types).map((type) =>
       ({ id: type, label: types[type].name, color: types[type].color }))),
     result: createMemo(() => {
+      const groups = drawGroups();
+      if (groups) {
+        const colors = optionColors(groups.size);
+        return [...groups].map(([id, forms], index) => ({
+          id, label: id === forms[0].id ? forms[0].name : defaultForm.get(forms[0].dex)?.name ?? forms[0].name, color: colors[index],
+        }));
+      }
       const colors = optionColors(candidates().length);
       return candidates().map((pokemon, index) => ({ id: pokemon.id, label: pokemon.name, color: colors[index] }));
     }),
   };
 
   function updateRound(next: Round, animate = false) {
-    update(resolveRound({ ...game(), round: next }), animate);
+    update(resolveTurn({ ...game(), round: next }), animate);
   }
 
   function waitForTransition() {
@@ -309,18 +361,25 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
         const current = step();
         if (!current) break;
         const options = wheelOptions[current]();
-        const index = randomIndex(options.length);
+        if (!options.length) break;
+        const draftCount = current === "result" ? draftSize(game()) : 0;
+        const picks = draftCount ? sampleDraft(candidates(), draftCount, randomIndex, (pokemon) => draftIdentity(game(), pokemon)) : undefined;
+        const index = picks ? options.findIndex(({ id }) => id === draftIdentity(game(), byPokemonId.get(picks[0])!))
+          : randomIndex(options.length);
         const handle = handles[current];
-        if (!handle) throw new Error("Roleta indisponível");
-        audio.play("start");
-        if (!await handle.spin(index) || disposed) break;
+        if (!handle || index < 0) throw new Error("Roleta indisponível");
         const winner = options[index].id;
         const nextRound = current === "generation" ? { ...round(), generation: Number(winner) }
           : current === "type" ? { ...round(), type: winner as PokemonType }
             : { ...round(), result: winner };
-        const next = resolveRound({ ...game(), round: nextRound });
+        const next = recordWheelResult(game(), nextRound, picks);
+        // A challenge records the outcome before animation so a reload cannot redraw it.
+        const stored = !!challenge() && persist(next);
+        if (challenge() && !stored) break;
+        audio.play("start");
+        if (!await handle.spin(index) || disposed) break;
         if (next.round.result) audio.play("stop");
-        update(next, true);
+        update(next, true, stored);
         if (step()) {
           audio.play("step");
           if (automatic) await waitForTransition();
@@ -335,11 +394,29 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
 
   function changeTeams(players: Player[], size?: number) {
     setNotice("");
-    update(updateTeams(game(), players, size));
+    update(updateChallengeTeams(game(), players, size));
+  }
+
+  function launch(id: ChallengeId, settings: ChallengeSettings) {
+    if (locked() || holdStorage) return false;
+    const previous = game();
+    if ((previous.history.length || previous.round.generation || previous.round.result ||
+        previous.players.some(({ team }) => team.length)) &&
+        !confirm("Iniciar outra dinâmica? As equipes, a rodada e o histórico atuais serão apagados. Jogadores, filtros e presets serão mantidos.")) return false;
+    const next = startChallenge(previous, id, settings);
+    if (next === previous) return false;
+    setNotice("");
+    update(next, true);
+    return true;
   }
 
   function restart() {
     if (busy()) return;
+    const active = challenge();
+    if (active) {
+      launch(active.id, active.settings);
+      return;
+    }
     if (!confirm("Reiniciar a dinâmica? As equipes, o histórico e as configurações serão apagados.")) return;
     if (holdStorage && !localStorageChanged()) holdStorage = false;
     setNotice("");
@@ -348,37 +425,81 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
   }
 
   function addToTeam() {
-    if (locked() || !result()) return;
     const current = player();
-    const next = confirmResult(game(), crypto.randomUUID(), new Date().toISOString());
+    if (locked() || !result() || !current) return;
+    const next = confirmTurn(game(), crypto.randomUUID(), new Date().toISOString());
     if (next === game()) return;
     audio.unlock();
     update(next);
     audio.play(current.team.length + 1 === next.teamSize ? "team" : "confirm");
   }
 
+  function discard(mode = round().mode) {
+    if (!busy()) update(discardTurn(game(), mode));
+  }
+
+  function confirmDraft() {
+    if (locked()) return;
+    audio.unlock();
+    update(confirmDraftChoice(game()), true);
+  }
+
+  function changeFilters(filters: Filters) {
+    if (editLocked()) return;
+    const state = challenge();
+    if (state && (Object.values(state.generations).some((id) => !filters.generations.includes(id)) ||
+        Object.values(state.types).some((type) => !filters.types.includes(type)))) {
+      setNotice("O filtro precisa manter as gerações e os tipos fixados pelo desafio.");
+      return;
+    }
+    setNotice("");
+    const previous = round();
+    const base = { ...game(), filters };
+    const next = resolveTurn(state ? { ...base, round: newRound(previous.mode) } : base);
+    if (previous.generation !== next.round.generation || previous.type !== next.round.type ||
+        (previous.result && previous.result !== next.round.result)) {
+      setNotice("A etapa afetada pelo filtro foi reiniciada.");
+    }
+    update(next);
+  }
+
   const selected = {
     generation: () => generations.find(({ id }) => id === round().generation)?.name ?? "",
-    type: () => round().type ? types[round().type!].name : "",
+    type: () => { const value = round().type ?? view().fixedType; return value ? types[value].name : ""; },
     result: () => capturing() ? "" : result()?.name ?? "",
   };
   const selectedId = {
     generation: () => round().generation === null ? null : String(round().generation),
-    type: () => round().type,
-    result: () => round().result,
+    type: () => round().type ?? view().fixedType ?? null,
+    result: () => {
+      const firstDraft = draft()?.[0];
+      return firstDraft ? draftIdentity(game(), byPokemonId.get(firstDraft)!) : round().result;
+    },
   };
   const empty = () => !!round().type && !candidates().length;
   const stageText = () => {
     if (capturing()) return "Captura em andamento…";
+    if (result()) return "Confirme o Pokémon para continuar.";
+    if (pendingChoice()) return "Escolha um candidato do Draft.";
+    if (!player()) return "Escolha um destinatário para iniciar a rodada.";
     if (!game().filters.generations.length) return "Selecione pelo menos uma geração nos filtros.";
-    if (!availableTypes(game()).length) return mode() === "starter"
+    if (challenge() && (!view().generations.length || !view().types.length || empty())) {
+      return shared() ? "Esta combinação compartilhada ficou sem candidatos. Encerre a rodada para sortear outra."
+        : "Nenhum Pokémon elegível para esta rodada. Revise os filtros, o modo Inicial/Normal ou as restrições da equipe.";
+    }
+    if (challenge()?.settings.category !== "any" && challenge() && !round().generation) {
+      return "Este desafio começa no modo Normal. Gire a roleta de geração.";
+    }
+    if (!view().types.length) return mode() === "starter"
       ? "Selecione Planta, Fogo ou Água nos filtros para sortear um inicial."
       : game().filters.types.length
         ? "Todos os tipos habilitados já saíram para esta equipe. Ajuste os filtros para continuar."
         : "Selecione pelo menos um tipo nos filtros.";
-    if (result()) return "Confirme o Pokémon para continuar.";
     if (empty()) return "Nenhum Pokémon elegível para esta combinação. Reinicie a rodada ou ajuste os filtros.";
-    return `Gire a roleta de ${wheelNames[step()!].toLowerCase()}.`;
+    if (challenge() && mode() === "starter" && round().type) return "A combinação está definida. Revele o inicial desta equipe.";
+    if (step() === "result" && draftSize(game())) return `${drawGroups()?.size} candidatos elegíveis. Gire para sortear até ${draftSize(game())}.`;
+    const next = step();
+    return next ? `Gire a roleta de ${wheelNames[next].toLowerCase()}.` : "Aguardando a próxima etapa.";
   };
 
   return (
@@ -392,23 +513,41 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
       </header>
       <Show when={storageError()}><p class="save-failure" role="alert">{storageError()}</p></Show>
 
+      <PokemonChallenges game={game()} disabled={locked()} presets={presets()} presetsError={presetsError()}
+        save={updatePresets} start={launch} />
+
       <Show when={!done()} fallback={<p class="pk-complete" role="status">Todas as equipes estão completas.</p>}>
         <section class="pk-panel pk-draw" aria-labelledby="pk-round-title">
           <div class="pk-section-heading">
             <div>
-              <h2 id="pk-round-title">Vez de {player().name}</h2>
+              <h2 id="pk-round-title">Vez de {actor().name}</h2>
               <p class="pk-status" role="status">{busy() ? "Sorteio em andamento…" : stageText()}</p>
             </div>
             <div class="pk-actions">
               <div class="mode-switch pk-mode-switch" role="group" aria-label="Tipo de sorteio">
                 <For each={[["starter", "Inicial"], ["normal", "Normal"]] as const}>{([value, label]) => (
-                  <button classList={{ active: mode() === value }} aria-pressed={mode() === value} disabled={busy()}
-                    onClick={() => { if (mode() !== value) updateRound(newRound(value)); }}>{label}</button>
+                  <button classList={{ active: mode() === value }} aria-pressed={mode() === value} disabled={busy() || !!draft() || !canDiscard() || (value === "starter" && !possibleStarter())}
+                    onClick={() => { if (mode() !== value) discard(value); }}>{label}</button>
                 )}</For>
               </div>
               <button class="primary" disabled={locked() || !step()} onClick={() => void run(true)}>Sortear automaticamente</button>
+              <Show when={challenge() && mode() === "starter" && round().type && candidates().length && !result()}>
+                <button class="primary" disabled={locked()} onClick={() => {
+                  audio.unlock();
+                  update(resolveTurn(game()), true);
+                }}>Revelar inicial</button>
+              </Show>
             </div>
           </div>
+          <Show when={challenge()}>
+            <ChallengeRoundInfo game={game()} view={view()} targetLocked={targetLocked()}
+              setTarget={(id) => update(setChallengeTarget(game(), id), true)} />
+          </Show>
+          <Show when={shared() && !view().types.length && !result()}>
+            <button class="secondary-button" disabled={busy()} onClick={() => {
+              if (confirm("Encerrar a rodada compartilhada mantendo os Pokémon já confirmados?")) update(abandonMirror(game()));
+            }}>Encerrar rodada compartilhada</button>
+          </Show>
           <Show when={notice()}><p class="pk-status" role="alert">{notice()}</p></Show>
           <div class="pk-wheels">
             <For each={wheelSteps}>{(key) => (
@@ -418,7 +557,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
                   reduced={reduced()} theme={appearance().wheels[key]}
                   concealed={key === "result" && capturing()} tick={() => audio.play("tick")}
                   disabledText={key === "result" && round().type
-                    ? capturing() ? "Capturando…" : `${candidates().length} elegíveis` : "Aguardando sorteio"}
+                    ? capturing() ? "Capturando…" : `${drawGroups()?.size ?? candidates().length} elegíveis` : "Aguardando sorteio"}
                   register={(handle) => handles[key] = handle} spin={() => void run(false)} />
               </Show>
             )}</For>
@@ -431,43 +570,50 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
               <ul><For each={candidates()}>{(p) => <li>{p.name}</li>}</For></ul>
             </details>
           </Show>
+          <Show when={pendingChoice() && draft()}>
+            <PokemonDraft ids={draft()!} choice={round().choice} size={draftSize(game())}
+              player={player()?.name ?? ""} choose={(id) => update(selectDraft(game(), id))}
+              confirm={confirmDraft} cancel={canDiscard() ? () => {
+                if (confirm("Cancelar o Draft e descartar estes candidatos?")) discard();
+              } : undefined} openDex={openDexEntry} />
+          </Show>
           <Show when={result()} keyed>{(pokemon) => (
             <div ref={revealAnchor}>
-              <PokemonReveal pokemon={pokemon} player={player().name} position={player().team.length + 1}
+              <PokemonReveal pokemon={pokemon} player={player()?.name ?? ""} position={(player()?.team.length ?? 0) + 1}
                 teamSize={game().teamSize} capturing={capturing()} duration={captureDurations[appearance().capture]}
                 theme={appearance().wheels.result} skip={capture.skip} confirm={addToTeam}
                 openDex={(opener) => openDexEntry(pokemon, opener)}
-                discard={() => updateRound(newRound(round().mode))} />
+                discard={canDiscard() ? () => discard() : undefined} />
             </div>
           )}</Show>
           <details class="pk-manual">
             <summary>Usar geração e tipo de outra roleta</summary>
-            <fieldset disabled={locked()} class="pk-settings-row">
+            <fieldset disabled={locked() || (!!challenge() && !canDiscard()) || !!draft()} class="pk-settings-row">
               <label>Geração
-                <select onChange={(e) => updateRound({
+                <select disabled={!!view().fixedGeneration || !!shared()} onChange={(e) => updateRound({
                   ...newRound(round().mode), generation: Number(e.currentTarget.value) || null,
                 })}>
                   <option value="" selected={round().generation === null}>Selecione a geração</option>
-                  <For each={game().filters.generations}>{(id) => (
+                  <For each={view().fixedGeneration ? [view().fixedGeneration!] : view().generations}>{(id) => (
                     <option value={id} selected={round().generation === id}>{generations[id - 1].name}</option>
                   )}</For>
                 </select>
               </label>
               <label>Tipo
-                <select disabled={!round().generation} onChange={(e) => {
+                <select disabled={!round().generation || !!view().fixedType || !!shared()} onChange={(e) => {
                   audio.unlock();
                   updateRound({ ...round(), type: (e.currentTarget.value || null) as PokemonType | null, result: null }, true);
                 }}>
                   <option value="" selected={round().type === null}>Selecione o tipo</option>
-                  <For each={availableTypes(game())}>{(type) => (
+                  <For each={view().fixedType ? [view().fixedType!] : view().types}>{(type) => (
                     <option value={type} selected={round().type === type}>{types[type].name}</option>
                   )}</For>
                 </select>
               </label>
             </fieldset>
           </details>
-          <Show when={round().generation && (!result() || capturing())}>
-            <button class="secondary-button pk-reroll" disabled={busy()} onClick={() => updateRound(newRound(round().mode))}>
+          <Show when={canDiscard() && !draft() && round().generation && (!result() || capturing())}>
+            <button class="secondary-button pk-reroll" disabled={busy()} onClick={() => discard()}>
               {empty() ? "Reiniciar rodada" : "Descartar rodada"}
             </button>
           </Show>
@@ -476,24 +622,20 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
 
       <PokemonAppearance value={appearance()} disabled={locked()} globalSound={props.globalSound}
         storageError={appearanceError()} update={updateAppearance} preview={() => { audio.unlock(); audio.play("reveal"); }} />
-      <PokemonSettings filters={game().filters} busy={locked()} teamSize={game().teamSize}
+      <PokemonSettings filters={game().filters} busy={editLocked()} teamSize={game().teamSize} maximumTeamSize={teamLimit()}
         minimumTeamSize={Math.max(1, ...game().players.map(({ team }) => team.length))}
-        setTeamSize={(size) => changeTeams(game().players, size)} setFilters={(filters) => {
-          setNotice("");
-          const previous = round();
-          const next = resolveRound({ ...game(), filters });
-          if (previous.generation !== next.round.generation || previous.type !== next.round.type ||
-              (previous.result && previous.result !== next.round.result)) {
-            setNotice("A etapa afetada pelo filtro foi reiniciada.");
-          }
-          update(next);
-        }} />
+        setTeamSize={(size) => changeTeams(game().players, size)} setFilters={changeFilters} />
 
-      <PokemonTeams game={game()} busy={locked()} resetDisabled={busy()} openDex={openDexEntry} add={() => {
+      <PokemonTeams game={game()} busy={locked()} rosterLocked={rosterLocked()}
+        membersLocked={editLocked() || !!challenge()?.settings.forced}
+        undoDisabled={!!challenge() && (!!result() || !!draft() || protectedRound())}
+        resetDisabled={busy() || (!!challenge() && capturing())} openDex={openDexEntry} add={() => {
         const labels = new Set(game().players.map(({ name }) => name));
         let number = game().players.length + 1;
         while (labels.has(`Jogador ${number}`)) number++;
-        update({ ...game(), players: [...game().players, { id: crypto.randomUUID(), name: `Jogador ${number}`, team: [] }] });
+        const players = [...game().players, { id: crypto.randomUUID(), name: `Jogador ${number}`, team: [] }];
+        if (challenge()) changeTeams(players);
+        else update({ ...game(), players });
       }} rename={(id, name) => update({
         ...game(), players: game().players.map((p) => p.id === id ? { ...p, name } : p),
       })} remove={(id) => {
@@ -506,7 +648,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
         if (confirm(`Limpar a equipe de ${target.name}?`)) {
           changeTeams(game().players.map((p) => p.id === target.id ? { ...p, team: [] } : p));
         }
-      }} resetGame={restart} undo={() => update(undoResult(game()))} />
+      }} resetGame={restart} undo={() => update(undoTurn(game()))} />
       <dialog ref={dexDialog} class="pk-dex" aria-labelledby="dex-title" onClose={closeDex}>
         <header class="dex-shell-header">
           <h2 id="dex-title"><BallMark theme="poke" />Pokédex</h2>

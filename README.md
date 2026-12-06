@@ -43,6 +43,32 @@ As gerações e os tipos ativos definem as duas primeiras roletas. Por padrão, 
 
 Em **Filtros e configurações**, a opção **Retirar tipos já sorteados na equipe (modo Normal)** retira da roleta o tipo usado para confirmar cada Pokémon da equipe atual. Para membros salvos antes dessa opção, vale o tipo do trio inicial ou o tipo principal da espécie.
 
+### Modos de desafio
+
+Abra **Modo de desafio**, escolha um cartão e confira o resumo de jogadores, vagas e filtros. **Iniciar** aplica a configuração. Se houver progresso, confirme a troca para começar novas equipes e histórico, mantendo os jogadores, filtros, aparência e presets.
+
+| Modo | Como funciona |
+| --- | --- |
+| **Clássico** | Fluxo original com Inicial e Normal e todos os filtros existentes. |
+| **Draft** | O Inicial continua individual. No Normal, gire geração, tipo e Pokémon para sortear de dois a cinco candidatos, com padrão de três. |
+| **Monotype** | Cada equipe recebe um tipo fixo, manual ou sorteado, individual ou compartilhado. O tipo pode ser primário ou secundário; a roleta de tipo indica a atribuição fixa. |
+| **Rainbow** | Os tipos já usados ficam bloqueados por equipe. O padrão compara todos os tipos. A opção de tipos primários só compara o primeiro tipo de cada Pokémon. |
+| **Regional** | Fixa a geração de introdução de cada equipe. Permite escolher ou sortear, compartilhar a mesma geração ou evitar repetições. As variantes seguem sua própria geração de introdução quando habilitadas. |
+| **Little Cup** | Aceita apenas Pokémon de primeiro estágio que ainda podem evoluir. |
+| **Legendary** | Permite lendários, míticos ou ambos e começa no Normal. Ultra Beasts e Paradoxos continuam categorias distintas. |
+| **Mirror** | Geração e tipo são compartilhados até todos confirmarem. Cada equipe recebe um sorteio próprio. Pode bloquear a mesma espécie entre jogadores, com verificação prévia de opções distintas. |
+| **Rival** | O jogador da vez sorteia para outro. Com dois jogadores, a troca é direta. Com três ou mais, use a ordem circular ou escolha o destinatário da rodada. |
+| **Nuzlocke** | O primeiro resultado válido da rodada é obrigatório. O descarte e a edição de filtros ficam bloqueados durante a rodada protegida. A configuração pode desligar os filtros de espécies repetidas. |
+| **Personalizado** | Combina regras compatíveis. Permite salvar, recuperar, editar, duplicar e excluir presets. |
+
+No **Draft**, abra a Pokédex pelos cartões se quiser comparar os dados. Clique em **Escolher**, depois em **Confirmar escolha** para iniciar a captura, e finalize com **Adicionar à equipe**. Recarregar mantém os candidatos e a seleção. Se houver menos opções que o número configurado, o Draft apresenta todas e informa a redução. Havendo filtro de espécies repetidas, cada número nacional recebe um bilhete e a forma é sorteada entre as formas elegíveis da espécie. Com esses filtros desligados, cada forma elegível recebe seu próprio bilhete. O sorteio é uniforme por identidade, sem reposição; BST serve apenas para consulta.
+
+Os desafios aplicam os filtros gerais, as regras do modo e as restrições da equipe antes da seleção aleatória. Um inicial participa das restrições do desafio. Quando não houver inicial compatível, a abertura usa o Normal. No Mirror, a combinação permanece até a última equipe confirmar; uma rodada compartilhada sem opção pode ser encerrada mantendo as confirmações anteriores. Nos modos com atribuição fixa, configure o elenco antes de iniciar. Para mudar o tipo ou geração atribuídos, inicie outra dinâmica com a configuração desejada.
+
+O seletor impede combinações incompatíveis, como Draft com aceitação obrigatória, Mirror com Rival e Monotype com Rainbow de todos os tipos em equipes de mais de uma vaga. A prévia verifica disponibilidade, vagas, gerações distintas e casos evidentes de esgotamento. Ela não procura soluções completas para toda a partida. Se as escolhas anteriores esgotarem a rodada, o painel orienta a revisar filtros, usar Inicial/Normal quando disponível ou iniciar outro desafio explicitamente.
+
+Os dados dos desafios são uma extensão do progresso `volta:pokemon:v1`. As partidas antigas abrem como Clássico. Nos desafios, cada resultado de roleta é gravado antes da animação. O histórico identifica rodada, autor, destinatário, geração, tipo e candidatos do Draft. Desfazer retira o último membro e recupera a escolha quando ainda compatível com a dinâmica. Os presets ficam na chave independente `volta:pokemon:challenge-presets:v1`. As regras e validações ficam em `src/pokemon/challenge-rules.ts`; as configurações, em `challenge-config.ts`. As roletas e a Pokédex reutilizam os componentes dos milestones anteriores e funcionam offline depois de preparar o cache.
+
 ### Aparência, captura e som
 
 Em **Aparência e experiência**, escolha individualmente o tema de cada roleta. O padrão é Poké Ball na geração, Great Ball (Super Ball) no tipo e Ultra Ball no Pokémon. A opção **Tradicional** recupera a aparência original da roda. O tema altera a moldura, o ponteiro e o botão central. A roleta de tipos sempre mantém as cores do catálogo. O botão central e os botões externos giram a etapa disponível e podem ser acionados pelo teclado.

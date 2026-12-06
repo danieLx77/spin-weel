@@ -14,7 +14,7 @@ export function PokemonReveal(props: {
   theme: ThemeId;
   skip: () => void;
   confirm: () => void;
-  discard: () => void;
+  discard?: () => void;
   openDex: (opener: HTMLButtonElement) => void;
 }) {
   return (
@@ -40,7 +40,7 @@ export function PokemonReveal(props: {
           <div class="pk-reveal-controls">
             <button data-confirm class="primary" onClick={props.confirm}>Adicionar à equipe</button>
             <button class="secondary-button" aria-haspopup="dialog" onClick={(event) => props.openDex(event.currentTarget)}>Ver na Pokédex</button>
-            <button class="secondary-button" onClick={props.discard}>Descartar rodada</button>
+            <Show when={props.discard}><button class="secondary-button" onClick={() => props.discard?.()}>Descartar rodada</button></Show>
           </div>
         </div>
       </Show>
