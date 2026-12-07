@@ -1,16 +1,16 @@
-import { For } from "solid-js";
-import { avatarFor, avatarPixels } from "./trainer-avatars";
-import { regionTheme } from "./regions";
+import { For, createMemo } from "solid-js";
+import { avatarFor } from "./trainer-avatars";
+import { avatarSize, getAvatarArt } from "./trainer-avatar-art";
 import { trainerColor, type TrainerDetails } from "./trainers";
 
 export function TrainerAvatar(props: { id?: string; decorative?: boolean }) {
-  const avatar = () => avatarFor(props.id);
-  const palette = () => regionTheme(avatar().region ?? "volta");
-  return <svg class="pk-trainer-avatar" data-avatar={avatar().id} viewBox="0 0 12 12" shape-rendering="crispEdges"
+  const savedAvatar = createMemo(() => avatarFor(props.id));
+  const art = createMemo(() => getAvatarArt(savedAvatar().id));
+  return <svg class="pk-trainer-avatar" data-avatar={savedAvatar().id} data-avatar-art={art().id}
+    width={avatarSize} height={avatarSize} viewBox={`0 0 ${avatarSize} ${avatarSize}`} shape-rendering="crispEdges"
     role={props.decorative ? undefined : "img"} aria-hidden={props.decorative || undefined}
-    aria-label={props.decorative ? undefined : `Emblema de treinador: ${avatar().name}`}>
-    <rect width="12" height="12" rx="2" fill={palette().tint} />
-    <For each={avatarPixels(avatar())}>{([x, y]) => <rect x={x + 2} y={y + 2} width="1" height="1" fill={palette().accent} />}</For>
+    aria-label={props.decorative ? undefined : `Avatar: ${art().name}`} style={{ "--avatar-tint": art().tint }}>
+    <For each={art().runs}>{({ x, y, width, color }) => <rect x={x} y={y} width={width} height="1" fill={color} />}</For>
   </svg>;
 }
 

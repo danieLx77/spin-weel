@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { newGame, restoreGame, newRound } from "../src/pokemon/rules.ts";
 import { defaultAppearance, readAppearance } from "../src/pokemon/appearance.ts";
-import { avatars, avatarFor, avatarPixels } from "../src/pokemon/trainer-avatars.ts";
+import { avatarChoices, avatarFor } from "../src/pokemon/trainer-avatars.ts";
+import { avatarSize, getAvatarArt } from "../src/pokemon/trainer-avatar-art.ts";
 import { regionIds, regionalThemes, regionTheme } from "../src/pokemon/regions.ts";
 import { editTrainer, readTrainers, trainerFor, reusableTrainers, trainerColors } from "../src/pokemon/trainers.ts";
 import { addTrainerSnapshot, readTrainerHistory, snapshot, snapshotText, HISTORY_LIMIT } from "../src/pokemon/trainer-history.ts";
@@ -11,7 +12,7 @@ import { cardFilename, cardPages, cardSize } from "../src/pokemon/trainer-card.t
 const date = "2026-12-07T13:00:00.000Z";
 const profile = { id: "", name: "  Érica da Rota  ", avatar: "leaf", color: "pine", region: "kanto" };
 
-test("perfil antigo usa emblema neutro e a edição preserva a rodada, o ID e os membros", () => {
+test("perfil antigo usa avatar padrão e a edição preserva a rodada, o ID e os membros", () => {
   const game = restoreGame(JSON.stringify(newGame()));
   const player = game.players[0];
   assert.equal(trainerFor(game, player).avatar, "neutral");
@@ -38,13 +39,31 @@ test("perfis reutilizáveis são independentes da vaga e não podem ocupar duas 
   assert.equal(reused.trainers.length, 1);
 });
 
-test("avatares têm IDs e desenhos únicos, regiões válidas e fallback local", () => {
-  assert.equal(avatars.length, 21);
-  assert.equal(new Set(avatars.map(({ id }) => id)).size, 21);
-  assert.equal(new Set(avatars.map((avatar) => JSON.stringify(avatarPixels(avatar)))).size, 21);
-  assert.equal(avatars.filter(({ region }) => region === "unova").length, 4);
-  assert.ok(avatars.slice(1).every(({ region, game }) => regionIds.includes(region) && game));
-  assert.equal(avatarFor("constructor").id, "neutral");
+test("os avatares de itens têm desenhos distintos e cabem no mesmo quadro da interface e do Canvas", () => {
+  assert.equal(avatarChoices.length, 11);
+  assert.equal(new Set(avatarChoices.map(({ id }) => id)).size, avatarChoices.length);
+  const drawings = avatarChoices.map(({ id }) => getAvatarArt(id));
+  assert.equal(new Set(drawings.map(({ runs }) => JSON.stringify(runs))).size, drawings.length);
+  for (const { runs } of drawings) {
+    assert.ok(runs.length > 0);
+    assert.ok(runs.every(({ x, y, width }) => x >= 0 && y >= 0 && x + width <= avatarSize && y < avatarSize));
+  }
+  assert.equal(getAvatarArt("constructor").id, "neutral");
+});
+
+test("os vinte avatares antigos preservam nome, jogo e ID com a arte padrão", () => {
+  const names = [
+    "Red", "Leaf", "Ethan", "Lyra", "Brendan", "May", "Lucas", "Dawn", "Hilbert", "Hilda",
+    "Nate", "Rosa", "Calem", "Serena", "Elio", "Selene", "Victor", "Gloria", "Florian", "Juliana",
+  ];
+  for (const name of names) {
+    const id = name.toLowerCase();
+    const avatar = avatarFor(id);
+    assert.equal(avatar.id, id);
+    assert.equal(avatar.name, name);
+    assert.ok(regionIds.includes(avatar.region) && avatar.game);
+    assert.equal(getAvatarArt(id).id, "neutral");
+  }
   assert.deepEqual(readTrainers([{ id: "bad", name: "N", avatar: "404", color: "invalid", region: "fake" }]),
     [{ id: "bad", name: "N", avatar: "neutral", color: "indigo", region: undefined }]);
 });

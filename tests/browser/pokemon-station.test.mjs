@@ -38,10 +38,12 @@ test("menu agrupa os destinos, mantém o giro salvo e devolve o foco no teclado"
   await button(page, "Girar geração").click();
   const before = await saved(page);
   const opener = button(page, "Menu Pokémon");
+  assert.equal(await opener.getAttribute("aria-expanded"), "false");
   await opener.focus();
   await page.keyboard.press("Enter");
   const drawer = menu(page);
   await drawer.waitFor();
+  assert.equal(await page.locator(".pk-header-menu").getAttribute("aria-expanded"), "true");
   assert.equal(await button(drawer, "Fechar menu").evaluate((el) => el === document.activeElement), true);
   for (const group of ["Dinâmica", "Experiência", "Jogadores", "Biblioteca"]) {
     await drawer.getByRole("heading", { name: group, exact: true }).waitFor();
@@ -60,6 +62,7 @@ test("menu agrupa os destinos, mantém o giro salvo e devolve o foco no teclado"
   assert.equal(await dex.evaluate((el) => el === document.activeElement), true);
   await page.keyboard.press("Escape");
   await drawer.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.querySelector(".pk-header-menu").getAttribute("aria-expanded") === "false");
   assert.equal(await opener.evaluate((el) => el === document.activeElement), true);
   assert.equal(await saved(page), before);
 });
@@ -137,4 +140,19 @@ test("Clássico alterna jogadores e explica como recuperar uma combinação sem 
   await page.keyboard.press("Escape");
   await initial.click();
   assert.deepEqual(JSON.parse(await saved(page)).players.map(({ team }) => team.length), [1, 1]);
+});
+
+test("a entrada tradicional reutiliza a Poké Ball e os controles têm ícones e área de toque", async (t) => {
+  const page = await open(t);
+  await button(page, "Voltar às roletas").click();
+  const entrance = button(page, "Modo Pokémon");
+  await entrance.locator('.pk-ball[data-ball="poke"]').waitFor();
+  await entrance.click();
+  await page.getByRole("heading", { name: "Modo Pokémon", exact: true }).locator('.pk-ball[data-ball="poke"]').waitFor();
+  await page.setViewportSize({ width: 320, height: 800 });
+  const actions = page.locator(".pk-header-actions button");
+  assert.deepEqual(await actions.evaluateAll((buttons) => buttons.map((control) => [
+    control.getBoundingClientRect().height,
+    control.querySelector("svg")?.getAttribute("aria-hidden"),
+  ])), [[44, "true"], [44, "true"], [44, "true"]]);
 });

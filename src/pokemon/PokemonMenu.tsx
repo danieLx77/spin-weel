@@ -10,6 +10,7 @@ type MenuView = typeof groups[number][1][number][0];
 
 export function PokemonMenu(props: {
   ref: (dialog: HTMLDialogElement) => void;
+  closed: () => void;
   sections: Record<MenuView, JSX.Element>;
 }) {
   let dialog!: HTMLDialogElement;
@@ -29,8 +30,8 @@ export function PokemonMenu(props: {
     backTo?.focus();
   }
 
-  return <dialog ref={(el) => { dialog = el; props.ref(el); }} class="pk-menu" aria-labelledby="pk-menu-title"
-    onClose={() => { setView(undefined); backTo = undefined; }}>
+  return <dialog ref={(el) => { dialog = el; props.ref(el); }} id="pk-menu-dialog" class="pk-menu" aria-labelledby="pk-menu-title"
+    onClose={() => { setView(undefined); backTo = undefined; props.closed(); }}>
     <header class="pk-menu-header">
       <h2 id="pk-menu-title" tabindex="-1" ref={title}>Menu Pokémon</h2>
       <button class="secondary-button" autofocus onClick={() => dialog.close()}>Fechar menu</button>

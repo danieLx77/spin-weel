@@ -47,7 +47,57 @@
   letter-spacing: -.035em;
 }
 .pk-header h1 .pk-ball { width: 27px; flex: none; }
-.pk-header .pk-menu-trigger { border-color: var(--pk-ink); }
+.pk-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.pk-header-action {
+  --pk-nav-bg: var(--pk-paper);
+  --pk-nav-fg: var(--pk-ink);
+  --pk-nav-line: var(--pk-line);
+  --pk-nav-hover: #eef1f7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: var(--pk-control);
+  padding-inline: 12px;
+  border: 1px solid var(--pk-nav-line);
+  border-radius: var(--pk-radius-control);
+  background: var(--pk-nav-bg);
+  color: var(--pk-nav-fg);
+  font-size: .8125rem;
+  font-weight: 680;
+  line-height: 1.15;
+  transition: background-color var(--pk-transition), transform var(--pk-transition);
+}
+.pk-header-action > svg { width: 18px; height: 18px; flex: none; }
+.pk-header-action:hover:not(:disabled) { background: var(--pk-nav-hover); }
+.pk-header-action:active:not(:disabled) { transform: translateY(1px); }
+.pk-header-dex {
+  --pk-nav-bg: #fff2f2;
+  --pk-nav-fg: #93293c;
+  --pk-nav-line: #e4b8bf;
+  --pk-nav-hover: #f9dce1;
+}
+.pk-header-menu {
+  --pk-nav-bg: var(--pk-steel);
+  --pk-nav-line: var(--pk-steel);
+  --pk-nav-fg: var(--pk-console-text);
+  --pk-nav-hover: #334568;
+}
+.pk-header-menu[aria-expanded="true"] {
+  --pk-nav-bg: var(--pk-region-tint);
+  --pk-nav-line: var(--pk-region-accent);
+  --pk-nav-fg: var(--pk-region-ink);
+}
+.pk-header-return { --pk-nav-bg: transparent; --pk-nav-fg: var(--pk-muted); }
+@media (prefers-reduced-motion: reduce) {
+  .pk-header-action { transition: none; }
+}
+
 .pk-page :is(h1,h2,h3) { text-wrap: balance; }
 .pk-page :is(.pk-menu, .pk-teams, .pk-draw) button { border-radius: var(--pk-radius-control); }
 
@@ -345,8 +395,9 @@
   .pk-page { padding: 8px 10px 28px; }
   .pk-page .pk-header { flex-wrap: wrap; align-items: flex-start; gap: 3px; padding-block: 6px; }
   .pk-header h1 { width: 100%; font-size: 1.42rem; }
-  .pk-header .pk-actions { gap: 4px; }
-  .pk-header .pk-actions button { font-size: .75rem; padding-inline: 7px; }
+  .pk-header-actions { gap: 4px; }
+  .pk-header-action { gap: 4px; font-size: .75rem; padding-inline: 7px; }
+  .pk-header-action > svg { width: 15px; height: 15px; }
   .pk-round-heading .primary { font-size: .75rem; padding-inline: 8px; }
   .pk-round-heading > .pk-actions { gap: 5px; }
   .pk-round-heading .pk-mode-switch button { flex: 0 0 auto; min-width: 0; padding-inline: 8px; }

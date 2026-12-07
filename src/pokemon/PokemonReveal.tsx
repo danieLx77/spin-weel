@@ -1,7 +1,7 @@
 import { TrainerIdentity } from "./TrainerIdentity";
 import type { TrainerDetails } from "./trainers";
 import { Show } from "solid-js";
-import { BallMark } from "./PokemonAppearance";
+import { BallMark } from "../BallMark";
 import { PokemonCard } from "./PokemonCard";
 import type { Pokemon } from "./catalog";
 import type { ThemeId } from "./appearance";

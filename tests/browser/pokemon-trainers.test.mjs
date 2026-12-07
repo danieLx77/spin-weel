@@ -89,26 +89,25 @@ async function readPNG(page, pane, expectedWidth, expectedHeight, filename) {
   return pixels;
 }
 
-test("perfis, catálogo de emblemas, nove temas e reutilização preservam partida antiga e rodada pendente", async (t) => {
+test("perfis, avatares de itens, nove temas e reutilização preservam partida antiga e rodada pendente", async (t) => {
   const page = await open(t);
   await manual(page, "grass");
   const before = await state(page);
   await edit(page).focus();
   await page.keyboard.press("Enter");
   const editor = dialog(page, "Editar treinador");
-  const filter = editor.getByLabel("Filtrar avatares por região");
-  for (const [region, names] of [["kanto", ["Red", "Leaf"]], ["hoenn", ["Brendan", "May"]],
-    ["johto", ["Ethan", "Lyra"]], ["unova", ["Nate", "Rosa"]], ["paldea", ["Florian", "Juliana"]]]) {
-    await filter.selectOption(region);
-    for (const name of names) {
-      const avatar = editor.getByRole("radio", { name: new RegExp("^" + name + " ") });
-      await avatar.check();
-      assert.equal(await editor.locator(".pk-trainer-preview svg").getAttribute("data-avatar"), name.toLowerCase());
-    }
-  }
-  await filter.selectOption("");
-  if (pictures) await editor.screenshot({ path: join(pictures, "m6-seletor.png") });
-  await editor.getByRole("radio", { name: /^Leaf / }).check();
+  await button(editor, "Padrão").click();
+  assert.equal(await editor.getByRole("radio", { name: "Poké Ball", exact: true }).isChecked(), true);
+  await button(editor, "Itens").click();
+  const great = editor.getByRole("radio", { name: "Great Ball", exact: true });
+  await great.focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowRight");
+  assert.ok(await editor.getByRole("radio", { name: "Ultra Ball", exact: true }).isChecked());
+  assert.equal(await editor.locator(".pk-trainer-preview svg").getAttribute("data-avatar-art"), "ultra-ball");
+  assert.deepEqual(await state(page), before);
+  if (pictures) await editor.screenshot({ path: join(pictures, "m731-seletor.png") });
+  await editor.getByRole("radio", { name: "Great Ball", exact: true }).check();
   await editor.getByLabel("Nome do treinador").fill("Érica da Rota");
   await editor.getByLabel("Cor de destaque").selectOption("pine");
   await editor.getByLabel("Região favorita").selectOption("hoenn");
@@ -119,7 +118,8 @@ test("perfis, catálogo de emblemas, nove temas e reutilização preservam parti
   assert.deepEqual(after.round, before.round);
   assert.deepEqual(after.players[0].team, before.players[0].team);
   assert.equal(after.players[0].id, before.players[0].id);
-  assert.equal(after.trainers[0].avatar, "leaf");
+  assert.equal(after.trainers[0].avatar, "great-ball");
+  assert.equal(await page.locator("#pk-round-title .pk-trainer-avatar").getAttribute("data-avatar-art"), "great-ball");
   assert.equal(after.trainers[0].color, "pine");
   assert.equal(after.trainers[0].region, "hoenn");
   const wheelThemes = () => page.locator(".pk-wheel-card").evaluateAll((nodes) => nodes.map((node) => node.dataset.theme));
@@ -270,4 +270,64 @@ test("histórico reabre e exporta registro íntegro entre entradas inválidas", 
   await readPNG(page, history, 1200, 1138);
   assert.match(await history.locator(".pk-card-members").textContent(), /BST total 318/);
   assert.equal(await page.evaluate((key) => localStorage.getItem(key), historyKey), raw);
+});
+
+test("avatares aparecem no menu, no histórico e no PNG offline com o fallback de perfil antigo", async (t) => {
+  const page = await open(t, { viewport: { width: 375, height: 840 } });
+  await button(page, "Normal").click();
+  await button(page, "Inicial").click();
+  await page.evaluate((key) => {
+    const game = JSON.parse(localStorage.getItem(key));
+    game.players[0].trainerId = "old-leaf";
+    game.trainers = [{ id: "old-leaf", name: "Jogador 1", color: "pine", region: "kanto", avatar: "leaf" }];
+    localStorage.setItem(key, JSON.stringify(game));
+  }, gameKey);
+  await page.reload();
+  const active = page.locator("#pk-round-title .pk-trainer-avatar");
+  assert.equal(await active.getAttribute("data-avatar"), "leaf");
+  assert.equal(await active.getAttribute("data-avatar-art"), "neutral");
+  await edit(page).click();
+  const editor = dialog(page, "Editar treinador");
+  await editor.getByText(/avatar anterior de Leaf/).waitFor();
+  await button(editor, "Salvar perfil").click();
+  await editor.waitFor({ state: "hidden" });
+  assert.equal((await state(page)).trainers[0].avatar, "leaf");
+
+  await edit(page).click();
+  await editor.getByRole("radio", { name: "Great Ball", exact: true }).check();
+  await button(editor, "Salvar perfil").click();
+  await editor.waitFor({ state: "hidden" });
+  await openMenuSection(page, "Treinadores e equipes");
+  const icon = button(page, "Editar perfil de Jogador 1").locator(".pk-trainer-avatar");
+  assert.equal(await icon.getAttribute("data-avatar-art"), "great-ball");
+  await closeMenu(page);
+
+  await manual(page, "grass");
+  await button(page, "Adicionar à equipe").click();
+  await saveHistory(page);
+  await close(page, "Salvar dinâmica");
+  await closeMenu(page);
+  await page.waitForFunction(async () => {
+    if (!navigator.serviceWorker.controller) return false;
+    const cached = await Promise.all((await caches.keys()).map(async (name) => (await caches.open(name)).keys()));
+    return cached.flat().some(({ url }) => url.includes("TrainerWorkspace-"));
+  });
+  await page.context().setOffline(true);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await openMenuSection(page, "Pokédex, análises e histórico");
+  await button(page, "Equipes anteriores").click();
+  const history = dialog(page, "Equipes anteriores");
+  await history.locator('.pk-snapshot-teams .pk-trainer-avatar[data-avatar-art="great-ball"]').waitFor();
+  await button(history, "Cartão anterior de Jogador 1").click();
+  await readPNG(page, history, 1200, 1138);
+  const color = await history.locator("img.pk-card-preview").evaluate(async (image) => {
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    return [...ctx.getImageData(156, 244, 1, 1).data];
+  });
+  assert.deepEqual(color, [40, 86, 155, 255]);
 });

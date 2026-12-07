@@ -1,12 +1,9 @@
+import { BallMark } from "../BallMark";
 import { For, Show } from "solid-js";
 import {
   defaultAppearance, themes, themeIds, wheelNames, wheelSteps,
   type Appearance, type CaptureSpeed, type ThemeId,
 } from "./appearance";
-
-export function BallMark(props: { theme: ThemeId }) {
-  return <span class="pk-ball" data-ball={props.theme} aria-hidden="true"><span /></span>;
-}
 
 export function PokemonAppearance(props: {
   value: Appearance;
