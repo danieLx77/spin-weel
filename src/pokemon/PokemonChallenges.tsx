@@ -1,3 +1,5 @@
+import { trainerFor } from "./trainers";
+import { TrainerIdentity } from "./TrainerIdentity";
 import { PowerFields } from "./PokemonPowers";
 import { defaultPowers, type PowerConfig } from "./power-state";
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
@@ -248,7 +250,7 @@ export function ChallengeRoundInfo(props: {
     <div class="pk-challenge-round">
       <strong>{challenges[state().id].name}</strong>
       <Show when={state().settings.rival !== "off"}>
-        <span>Destinatário · {receiver()?.name ?? "aguardando seleção"}</span>
+        <span>Destinatário · <Show when={receiver()} fallback="aguardando seleção">{(player) => <TrainerIdentity name={player().name} profile={trainerFor(props.game, player())} />}</Show></span>
         <Show when={state().settings.rival === "manual" && props.game.players.length > 2}>
           <fieldset disabled={props.targetLocked}><Choice label="Destinatário da rodada" value={state().target ?? ""}
             options={[["", "Selecionar"], ...rivalTargets(props.game).map(({ id, name }) => [id, name] as const)]}

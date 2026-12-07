@@ -76,3 +76,6 @@ assert.ok(optional.some((path) => /\/dex-details-.+\.json$/.test(path)));
 assert.ok(optional.some((path) => /\/PokemonTeamAnalysis-.+\.js$/.test(path)));
 assert.ok(optional.some((path) => /\/PokemonTeamAnalysis-.+\.css$/.test(path)));
 assert.ok(!core.some((path) => /PokemonDex|dex-details|PokemonTeamAnalysis/.test(path)));
+
+assert.ok(optional.some((path) => /\/TrainerWorkspace-.+\.js$/.test(path)));
+assert.ok(!core.some((path) => /TrainerWorkspace/.test(path)));

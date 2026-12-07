@@ -1,3 +1,5 @@
+import { TrainerIdentity } from "./TrainerIdentity";
+import type { TrainerDetails } from "./trainers";
 import { Show } from "solid-js";
 import { BallMark } from "./PokemonAppearance";
 import { PokemonCard } from "./PokemonCard";
@@ -6,7 +8,7 @@ import type { ThemeId } from "./appearance";
 
 export function PokemonReveal(props: {
   pokemon: Pokemon;
-  player: string;
+  player: string; trainer: TrainerDetails;
   position: number;
   teamSize: number;
   capturing: boolean;
@@ -35,7 +37,7 @@ export function PokemonReveal(props: {
           <div class="pk-reveal-details">
             <h3 aria-live="polite" class="sr-only">{props.pokemon.name} foi capturado</h3>
             <PokemonCard pokemon={props.pokemon} showBST />
-            <p class="pk-reveal-slot">{props.player} <span>·</span> Posição {props.position} de {props.teamSize}</p>
+            <p class="pk-reveal-slot"><TrainerIdentity name={props.player} profile={props.trainer} /> <span>·</span> Posição {props.position} de {props.teamSize}</p>
           </div>
           <div class="pk-reveal-controls">
             <button data-confirm class="primary" onClick={props.confirm}>Adicionar à equipe</button>

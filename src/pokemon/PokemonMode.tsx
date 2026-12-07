@@ -35,10 +35,17 @@ import { pokemonAudio } from "./audio";
 import { createCapture, type CapturePhase } from "./capture";
 import { BallMark, PokemonAppearance } from "./PokemonAppearance";
 import { PokemonReveal } from "./PokemonReveal";
+import { TrainerIdentity } from "./TrainerIdentity";
+import { RegionalThemes } from "./RegionalThemes";
+import { regionTheme } from "./regions";
+import { editTrainer, readTrainers, renameTrainer, trainerFor, type TrainerProfile } from "./trainers";
+import type { TrainerView } from "./TrainerWorkspace";
 import "./pokemon.css";
+import "./pokemon-trainers.css";
 
 const generationColors = optionColors(generations.length);
 const PokemonTeamAnalysis = lazy(() => import("./PokemonTeamAnalysis"));
+const TrainerWorkspace = lazy(() => import("./TrainerWorkspace"));
 const PokemonDex = lazy(() => import("./PokemonDex"));
 
 function PokemonWheel(props: {
@@ -163,6 +170,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
   try {
     saved = localStorage.getItem(STORAGE_KEY);
     initial = restorePoweredGame(saved);
+    if (initial.trainers !== undefined) initial.trainers = readTrainers(initial.trainers);
   } catch {
     initialError = "Não foi possível ler o progresso do Modo Pokémon. Recarregue ou reinicie a dinâmica para criar um novo progresso.";
   }
@@ -209,6 +217,30 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
     analysisOpener?.focus({ preventScroll: true });
     analysisOpener = undefined;
   }
+  const [trainerView, setTrainerView] = createSignal<TrainerView>();
+  let trainerDialog!: HTMLDialogElement;
+  let trainerOpener: HTMLButtonElement | undefined;
+  function openTrainer(view: TrainerView, opener: HTMLButtonElement) {
+    trainerOpener = opener;
+    setTrainerView(view);
+    trainerDialog.showModal();
+    trainerDialog.scrollTop = 0;
+  }
+  function closeTrainer() {
+    const view = trainerView();
+    setTrainerView(undefined);
+    const opener = trainerOpener?.isConnected ? trainerOpener :
+      view?.kind === "edit" ? document.getElementById(`trainer-edit-${view.player.id}`) : undefined;
+    opener?.focus({ preventScroll: true });
+    trainerOpener = undefined;
+  }
+  function saveTrainer(id: string, profile: TrainerProfile) {
+    const current = game();
+    const next = editTrainer(current, id, profile, crypto.randomUUID());
+    if (next === current || !persist(next)) return false;
+    update(next, false, true);
+    return true;
+  }
   const [dexRequest, setDexRequest] = createSignal<DexRequest>();
   let dexDialog!: HTMLDialogElement;
   let dexOpener: HTMLButtonElement | undefined;
@@ -231,6 +263,8 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
   const [appearanceError, setAppearanceError] = createSignal(false);
   try { setAppearance(readAppearance(localStorage.getItem(APPEARANCE_KEY))); }
   catch { setAppearanceError(true); }
+  const regionalTheme = () => appearance().region ?? "volta";
+  const regionalPalette = () => regionTheme(regionalTheme());
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const [reduced, setReduced] = createSignal(motion.matches);
   const [phase, setPhase] = createSignal<CapturePhase>(initial.round.result ? "revealed" : "idle");
@@ -330,7 +364,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
     });
     if (newResult && animate) queueMicrotask(() => {
       const anchor = revealAnchor;
-      if (!disposed && !dexDialog.open && !analysisDialog.open && result()?.id === next.round.result && anchor &&
+      if (!disposed && !dexDialog.open && !analysisDialog.open && !trainerDialog.open && result()?.id === next.round.result && anchor &&
           anchor.getBoundingClientRect().bottom > window.innerHeight) {
         anchor.scrollIntoView({ block: "nearest" });
       }
@@ -492,11 +526,14 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
       launch(active?.id ?? "classic", active?.settings ?? challengeDefaults("classic"));
       return;
     }
-    if (!confirm("Reiniciar a dinâmica? As equipes, o histórico e as configurações serão apagados.")) return;
+    if (!confirm("Reiniciar a dinâmica? As equipes, as confirmações e as configurações atuais serão apagadas. Perfis e Equipes anteriores serão mantidos.")) return;
     if (holdStorage && !localStorageChanged()) holdStorage = false;
     setNotice("");
     capture.reset();
-    update(newGame());
+    const fresh = newGame();
+    const { trainers, players } = game();
+    update({ ...fresh, trainers, currentId: players[0].id,
+      players: players.map((player) => ({ ...player, team: [] })) });
   }
 
   function addToTeam() {
@@ -584,7 +621,10 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
   };
 
   return (
-    <main class="pk-page">
+    <main class="pk-page" data-region={regionalTheme()} style={{
+      "--pk-region-ink": regionalPalette().ink, "--pk-region-accent": regionalPalette().accent,
+      "--pk-region-tint": regionalPalette().tint, "--pk-region-detail": regionalPalette().detail,
+    }}>
       <header class="pk-header">
         <h1 tabindex="-1" ref={(el) => queueMicrotask(() => el.focus())}>Modo Pokémon</h1>
         <div class="pk-actions">
@@ -597,11 +637,11 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
       <PokemonChallenges game={game()} disabled={locked()} presets={presets()} presetsError={presetsError()}
         save={updatePresets} start={launch} />
 
-      <Show when={!done()} fallback={<p class="pk-complete" role="status">Todas as equipes estão completas.</p>}>
+      <Show when={!done()}>
         <section class="pk-panel pk-draw" aria-labelledby="pk-round-title">
           <div class="pk-section-heading">
             <div>
-              <h2 id="pk-round-title" tabindex="-1">Vez de {actor().name}</h2>
+              <h2 id="pk-round-title" tabindex="-1">Vez de <TrainerIdentity name={actor().name} profile={trainerFor(game(), actor())} /></h2>
               <p class="pk-status" role="status">{busy() ? "Sorteio em andamento…" : stageText()}</p>
             </div>
             <div class="pk-actions">
@@ -655,14 +695,14 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
           </Show>
           <Show when={pendingChoice() && draft()}>
             <PokemonDraft ids={draft()!} choice={round().choice} size={draftSize(game())}
-              player={player()?.name ?? ""} choose={(id) => update(selectDraft(game(), id))}
+              player={player()?.name ?? ""} trainer={trainerFor(game(), player())} choose={(id) => update(selectDraft(game(), id))}
               confirm={confirmDraft} cancel={canDiscard() ? () => {
                 if (confirm("Cancelar o Draft e descartar estes candidatos?")) discard();
               } : undefined} openDex={openDexEntry} />
           </Show>
           <Show when={result()} keyed>{(pokemon) => (
             <div ref={revealAnchor}>
-              <PokemonReveal pokemon={pokemon} player={player()?.name ?? ""} position={(player()?.team.length ?? 0) + 1}
+              <PokemonReveal pokemon={pokemon} player={player()?.name ?? ""} trainer={trainerFor(game(), player())} position={(player()?.team.length ?? 0) + 1}
                 teamSize={game().teamSize} capturing={capturing()} duration={captureDurations[appearance().capture]}
                 theme={appearance().wheels.result} skip={capture.skip} confirm={addToTeam}
                 openDex={(opener) => openDexEntry(pokemon, opener)}
@@ -703,6 +743,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
         </section>
       </Show>
 
+      <RegionalThemes value={regionalTheme()} select={(region) => updateAppearance({ ...appearance(), region })} />
       <PowerSettings game={game()} disabled={locked()} apply={applyPowerSettings} />
       <PokemonAppearance value={appearance()} disabled={locked()} globalSound={props.globalSound}
         storageError={appearanceError()} update={updateAppearance} preview={() => { audio.unlock(); audio.play("reveal"); }} />
@@ -714,16 +755,17 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
         membersLocked={editLocked() || !!challenge()?.settings.forced}
         undoDisabled={(!!challenge() && (!!result() || !!draft() || protectedRound())) || !!powerUndoReason(game())}
         resetDisabled={busy() || !!operation() || (!!challenge() && capturing())} openDex={openDexEntry}
-        openPower={beginPower} animationBusy={animationBusy()} analyze={openAnalysis} add={() => {
+        openPower={beginPower} animationBusy={animationBusy()} analyze={openAnalysis} openTrainer={openTrainer} add={() => {
         const labels = new Set(game().players.map(({ name }) => name));
         let number = game().players.length + 1;
         while (labels.has(`Jogador ${number}`)) number++;
         const players = [...game().players, { id: crypto.randomUUID(), name: `Jogador ${number}`, team: [] }];
         if (challenge()) changeTeams(players);
         else update({ ...game(), players });
-      }} rename={(id, name) => update({
-        ...game(), players: game().players.map((p) => p.id === id ? { ...p, name } : p),
-      })} remove={(id) => {
+      }} rename={(id, name) => {
+        const next = renameTrainer(game(), id, name);
+        if (persist(next)) update(next, false, true);
+      }} remove={(id) => {
         const target = game().players.find((p) => p.id === id)!;
         if (target.team.length && !confirm(`Remover ${target.name} e sua equipe?`)) return;
         changeTeams(game().players.filter((p) => p.id !== id));
@@ -740,18 +782,33 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
         openDex={openDexEntry} closed={closePower} />
       <dialog ref={analysisDialog} class="pk-dex pk-analysis-dialog" aria-labelledby="analysis-title" onClose={closeAnalysis}>
         <header class="dex-shell-header">
-          <h2 id="analysis-title">Análise de equipe<Show when={analyzedPlayer()}> · {analyzedPlayer()?.name}</Show></h2>
+          <h2 id="analysis-title">Análise de equipe<Show when={analyzedPlayer()}> · <TrainerIdentity name={analyzedPlayer()!.name} profile={trainerFor(game(), analyzedPlayer())} /></Show></h2>
           <button class="secondary-button" autofocus onClick={() => analysisDialog.close()}>Fechar análise</button>
         </header>
         <Show when={analysisId()}>
           <ErrorBoundary fallback={<p class="dex-shell-message" role="alert">Análise indisponível. Abra o painel com conexão para preparar o acesso offline.</p>}>
             <Suspense fallback={<p class="dex-shell-message" role="status">Calculando a análise…</p>}>
               <Show when={analyzedPlayer()} fallback={<p class="dex-shell-message">Esta equipe foi removida da dinâmica.</p>}>{(player) => (
-                <PokemonTeamAnalysis player={player()} players={game().players} capacity={game().teamSize} openDex={openDexEntry} />
+                <PokemonTeamAnalysis player={player()} players={game().players} capacity={game().teamSize} openDex={openDexEntry} profile={(target) => trainerFor(game(), target)} />
               )}</Show>
             </Suspense>
           </ErrorBoundary>
         </Show>
+      </dialog>
+      <dialog ref={trainerDialog} class="pk-dex pk-trainer-dialog" aria-labelledby="trainer-title" onClose={closeTrainer}>
+        <header class="dex-shell-header">
+          <h2 id="trainer-title">{trainerView()?.kind === "edit" ? "Editar treinador" :
+            trainerView()?.kind === "history" ? "Equipes anteriores" : trainerView()?.kind === "save" ? "Salvar dinâmica" :
+              trainerView()?.kind === "joint" ? "Cartão da dinâmica" : "Cartão de treinador"}</h2>
+          <button class="secondary-button" autofocus onClick={() => trainerDialog.close()}>Fechar</button>
+        </header>
+        <Show when={trainerView()} keyed>{(view) =>
+          <ErrorBoundary fallback={<p class="dex-shell-message" role="alert">Abra este painel com conexão uma vez para usá-lo offline.</p>}>
+            <Suspense fallback={<p class="dex-shell-message" role="status">Carregando…</p>}>
+              <TrainerWorkspace view={view} game={game()} theme={regionalTheme()} close={() => trainerDialog.close()}
+                saveProfile={saveTrainer} openDex={openDexEntry} />
+            </Suspense>
+          </ErrorBoundary>}</Show>
       </dialog>
       <dialog ref={dexDialog} class="pk-dex" aria-labelledby="dex-title" onClose={closeDex}>
         <header class="dex-shell-header">

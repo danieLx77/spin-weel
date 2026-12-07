@@ -225,6 +225,13 @@ test("Link Cable atualiza as duas análises e a comparação permite escolher tr
   await link.getByRole("combobox", { name: "Pokémon solicitado" }).selectOption({ label: "Charmander" });
   await button(link, "Propor troca").click();
   await button(link, "Aceitar troca").click();
+  const firstCard = button(page, "Cartão de treinador: Jogador 1");
+  await firstCard.click();
+  const card = page.getByRole("dialog", { name: "Cartão de treinador" });
+  await button(card, "Ver Charmander na Pokédex").waitFor();
+  assert.match(await card.locator(".pk-card-members").textContent(), /BST total 309/);
+  await page.keyboard.press("Escape");
+  await card.waitFor({ state: "hidden" });
   await openAnalysis(page);
   assert.deepEqual((await figures(page).locator("dd").allTextContents()).slice(0, 3), ["1 / 6", "309", "309"]);
   await closeAnalysis(page);

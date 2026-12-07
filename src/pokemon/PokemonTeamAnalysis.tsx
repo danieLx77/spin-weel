@@ -1,3 +1,5 @@
+import { TrainerIdentity } from "./TrainerIdentity";
+import type { TrainerDetails } from "./trainers";
 import { createMemo, createSignal, For, Match, onMount, Show, Switch } from "solid-js";
 import { cacheLoadedFeatures } from "../offline-feature";
 import { allTypes, types, type Pokemon, type PokemonType } from "./catalog";
@@ -254,6 +256,7 @@ function PlayerPicker(props: { players: readonly Player[]; chosen: Player; label
 }
 
 function Comparison(props: {
+  profile: (player: Player) => TrainerDetails;
   players: readonly Player[]; first: Player; second: Player; left: TeamAnalysis; right: TeamAnalysis; capacity: number;
   selectFirst: (id: string) => void; selectSecond: (id: string) => void;
 }) {
@@ -273,7 +276,7 @@ function Comparison(props: {
     <div class="pk-analysis-scroll" role="region" tabindex="0" aria-label="Resumo comparativo">
       <table class="pk-analysis-table pk-analysis-comparison">
         <caption class="sr-only">Indicadores das equipes selecionadas</caption>
-        <thead><tr><th scope="col">Indicador</th><th scope="col">{props.first.name}</th><th scope="col">{props.second.name}</th></tr></thead>
+        <thead><tr><th scope="col">Indicador</th><th scope="col"><TrainerIdentity name={props.first.name} profile={props.profile(props.first)} /></th><th scope="col"><TrainerIdentity name={props.second.name} profile={props.profile(props.second)} /></th></tr></thead>
         <tbody><For each={["Pokémon na equipe", "BST total", "BST médio", "Tipos distintos", "Gerações representadas", "Cobertura teórica"]}>{(label, index) => (
           <tr><th scope="row">{label}</th><td>{summary(props.left)[index()]}</td><td>{summary(props.right)[index()]}</td></tr>
         )}</For></tbody>
@@ -296,7 +299,7 @@ function Comparison(props: {
     )}</For>
     <div class="pk-analysis-split"><For each={[{ player: props.first, data: props.left }, { player: props.second, data: props.right }]}>{(entry) => (
       <section class="pk-analysis-compare-types">
-        <h3>{entry.player.name}</h3>
+        <h3><TrainerIdentity name={entry.player.name} profile={props.profile(entry.player)} /></h3>
         <Show when={entry.data.size} fallback={<p>Equipe vazia.</p>}>
           <dl>
             <dt>Fraquezas compartilhadas</dt>
@@ -321,6 +324,7 @@ function Comparison(props: {
 }
 
 export default function PokemonTeamAnalysis(props: {
+  profile: (player: Player) => TrainerDetails;
   players: readonly Player[]; player: Player; capacity: number; openDex: OpenDex;
 }) {
   onMount(cacheLoadedFeatures);
@@ -369,7 +373,7 @@ export default function PokemonTeamAnalysis(props: {
       <Switch>
         <Match when={section() === 6}>
           <Show when={pair().first && pair().second} fallback={<p>São necessárias duas equipes para comparar.</p>}>
-            <Comparison players={props.players} first={pair().first!} second={pair().second!}
+            <Comparison profile={props.profile} players={props.players} first={pair().first!} second={pair().second!}
               left={analysis(pair().first!.team)} right={analysis(pair().second!.team)} capacity={props.capacity}
               selectFirst={(id) => {
                 if (id === pair().second?.id) setSecondId(pair().first?.id ?? "");

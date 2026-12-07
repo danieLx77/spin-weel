@@ -1,3 +1,5 @@
+import { trainerFor } from "./trainers";
+import { TrainerIdentity } from "./TrainerIdentity";
 import { createEffect, createMemo, createSignal, For, Show, onCleanup } from "solid-js";
 import { byPokemonId, generations, types, type Pokemon, type PokemonType } from "./catalog";
 import { PokemonCard } from "./PokemonCard";
@@ -85,7 +87,7 @@ export function PlayerInventory(props: {
   const reasons = createMemo(() => itemIds.map((item) => unavailable(props.game, props.player.id, item)));
   return (
     <details class="pk-inventory">
-      <summary>Inventário de {props.player.name}</summary>
+      <summary>Inventário de <TrainerIdentity name={props.player.name} profile={trainerFor(props.game, props.player)} /></summary>
       <ul>
         <For each={itemIds}>{(item, index) => {
           const left = () => remaining(props.game, props.player.id, item);
