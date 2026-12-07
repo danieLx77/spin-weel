@@ -11,7 +11,7 @@ const categoryKeys = Object.keys(categoryLabels) as (keyof typeof categoryLabels
 const multipliers = { 4: "Fraqueza ×4", 2: "Fraqueza ×2", 1: "Neutro ×1", 0.5: "Resistência ×0,5", 0.25: "Resistência ×0,25", 0: "Imunidade ×0" };
 
 function Localized(props: { value: LocalizedName }) {
-  return <><span lang={props.value[1]}>{props.value[0]}</span>{props.value[1] === "en" && <small class="dex-language" aria-label="em inglês">EN</small>}</>;
+  return <><span lang={props.value[1]}>{props.value[0]}</span>{props.value[1] === "en" && <small class="dex-language"><span aria-hidden="true">EN</span><span class="sr-only">em inglês</span></small>}</>;
 }
 
 function EvolutionPokemon(props: { pokemon: Pokemon; active: boolean; open: () => void }) {
@@ -121,7 +121,7 @@ export function PokemonDexDetail(props: {
               <li classList={{ "dex-evolution-current": edge.from === family().reference.id || edge.to === family().reference.id }}>
                 <div class="dex-evolution-path">
                   <EvolutionPokemon pokemon={edge.source} active={edge.from === props.pokemon.id} open={() => props.open(edge.source)} />
-                  <span aria-label="evolui para">→</span>
+                  <span><span aria-hidden="true">→</span><span class="sr-only">evolui para</span></span>
                   <EvolutionPokemon pokemon={edge.target} active={edge.to === props.pokemon.id} open={() => props.open(edge.target)} />
                 </div>
                 <ul class="dex-evolution-methods">

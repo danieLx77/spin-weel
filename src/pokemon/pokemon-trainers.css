@@ -21,13 +21,6 @@
   outline-offset: 1px;
   border-radius: 0.25rem;
 }
-.pk-team {
-  border-inline-start: 3px solid var(--trainer-accent);
-  min-inline-size: 0;
-}
-.pk-team.pk-current {
-  box-shadow: inset 0 2px var(--trainer-accent);
-}
 .pk-team-heading > .pk-trainer-avatar { inline-size: 2.4rem; block-size: 2.4rem; }
 .pk-team-heading label { min-inline-size: 0; }
 .pk-favorite-region { margin: 0.35rem 0 0; font-size: 0.8rem; }
@@ -39,7 +32,7 @@
   margin-block: 0.75rem;
   border-radius: 0.75rem;
   border: 1px solid var(--pk-region-accent);
-  color: var(--pk-region-ink);
+  color: var(--pk-ink);
   background: var(--pk-region-tint);
 }
 
@@ -61,8 +54,8 @@
   min-block-size: 3.5rem;
   text-align: center;
   padding: 0.45rem;
-  border: 1px solid #c6c8d1;
-  background: #fff;
+  border: 1px solid var(--pk-control-line);
+  background: var(--pk-well);
   border-radius: 0.6rem;
 }
 .pk-region-option input[type="radio"] {
@@ -77,7 +70,7 @@
   box-shadow: inset 0 0 0 2px var(--pk-region-accent);
   background: var(--pk-region-tint);
 }
-.pk-region-option:has(:focus-visible) { outline: 2px solid #1e428a; outline-offset: 2px; }
+.pk-region-option:has(:focus-visible) { outline: 2px solid var(--pk-signal); outline-offset: 2px; }
 .pk-region-sample {
   display: block;
   width: 3.2rem;
@@ -124,7 +117,7 @@
   gap: 14px;
   padding: 14px;
   border-radius: 14px;
-  background: color-mix(in srgb, var(--trainer-accent) 9%, var(--pk-paper));
+  background: color-mix(in srgb, var(--trainer-accent) 9%, var(--pk-surface));
   color: var(--pk-ink);
 }
 .pk-trainer-preview .pk-trainer-avatar {
@@ -151,7 +144,7 @@
   padding-top: 12px;
 }
 .pk-avatar-heading h3 { font-size: 1rem; font-weight: 750; }
-.pk-avatar-categories { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: #eef0f5; }
+.pk-avatar-categories { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--pk-well); }
 .pk-avatar-categories button {
   min-block-size: 44px;
   padding-inline: 12px;
@@ -160,8 +153,8 @@
   font-weight: 650;
   color: var(--pk-muted);
 }
-.pk-avatar-categories button:hover { background: var(--pk-paper); }
-.pk-avatar-categories button[aria-pressed="true"] { background: var(--pk-steel); color: var(--pk-console-text); }
+.pk-avatar-categories button:hover { background: var(--pk-surface); }
+.pk-avatar-categories button[aria-pressed="true"] { background: var(--pk-raised); color: var(--pk-ink); }
 .pk-avatar-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -180,7 +173,7 @@
   padding: 9px 4px;
   border-radius: 10px;
   border: 1px solid transparent;
-  background: #f1f2f6;
+  background: var(--pk-well);
   color: var(--pk-ink);
   font-size: .8125rem;
   line-height: 1.25;
@@ -210,8 +203,8 @@
   height: 17px;
   padding: 2px;
   border-radius: 50%;
-  background: var(--pk-region-ink);
-  color: #fff;
+  background: var(--pk-region-accent);
+  color: var(--pk-well);
   pointer-events: none;
 }
 .pk-avatar-choice:has(:checked) .pk-avatar-choice-mark { display: grid; }
@@ -222,11 +215,11 @@
   .pk-trainer-preview { padding: 9px 12px; }
   .pk-avatar-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-.pk-card-preview { display: block; width: 100%; height: auto; margin-block: 1rem; border-radius: 0.6rem; border: 1px solid #d6d6e5; }
+.pk-card-preview { display: block; width: 100%; height: auto; margin-block: 1rem; border-radius: 0.6rem; border: 1px solid var(--pk-line); }
 .pk-download { display: inline-block; text-decoration: none; }
 .pk-trainer-records, .pk-snapshot-teams, .pk-card-members-grid { list-style: none; padding-inline-start: 0; }
-.pk-trainer-record, .pk-card-members { border: 1px solid #d6d6e5; border-radius: 0.75rem; padding: 0.8rem; margin-block: 0.8rem; }
+.pk-trainer-record, .pk-card-members { border: 1px solid var(--pk-line); border-radius: 0.75rem; padding: 0.8rem; margin-block: 0.8rem; }
 .pk-snapshot-teams li { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-block: 0.3rem; }
-.pk-card-members-grid > li { min-inline-size: 0; background: #f7f7fc; padding: 0.4rem; border-radius: 0.45rem; }
+.pk-card-members-grid > li { min-inline-size: 0; background: var(--pk-well); padding: 0.4rem; border-radius: 0.45rem; }
 .pk-card-members-grid .pk-member { flex-wrap: wrap; }
 .pk-trainer-workspace textarea { width: 100%; }

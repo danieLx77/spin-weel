@@ -17,3 +17,18 @@ export const volta = { name: "Volta", accent: "#343f7f", ink: "#202546", tint: "
 export const regionalThemes: RegionalTheme[] = ["volta", ...regionIds];
 export const regionTheme = (id: RegionalTheme) => id === "volta" ? volta : regions[id];
 export const isRegion = (value: unknown): value is RegionId => regionIds.some((id) => id === value);
+
+
+// UI accents are tuned against dark surfaces. Printable cards keep their own palettes.
+export const arenaRegionAccent: Record<RegionalTheme, string> = {
+  volta: "#aebdff",
+  kanto: "#ffa4ac",
+  johto: "#e4ba79",
+  hoenn: "#78d0ad",
+  sinnoh: "#91b7ff",
+  unova: "#bfc8d9",
+  kalos: "#aba6ff",
+  alola: "#76d9df",
+  galar: "#da9deb",
+  paldea: "#ffb58b",
+};
