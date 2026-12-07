@@ -21,7 +21,7 @@ export function PokemonTeams(props: {
   undoDisabled: boolean;
   resetDisabled: boolean;
   add: () => void;
-  rename: (id: string, name: string) => void;
+  rename: (id: string, name: string) => boolean;
   remove: (id: string) => void;
   removeMember: (playerId: string, drawId: string) => void;
   resetTeam: (player: Player) => void;
@@ -83,7 +83,7 @@ export function PokemonTeams(props: {
                 <input value={player.name} maxLength={60} disabled={props.busy} onChange={(event) => {
                   const name = event.currentTarget.value.trim();
                   event.currentTarget.value = name || player.name;
-                  if (name && name !== player.name) props.rename(player.id, name);
+                  if (name && name !== player.name && !props.rename(player.id, name)) event.currentTarget.value = player.name;
                 }} />
               </label>
               <span class="muted">{player.team.length}/{props.game.teamSize}</span>
@@ -112,7 +112,7 @@ export function PokemonTeams(props: {
             </Show>
             <div class="pk-actions">
               <button id={`trainer-edit-${player.id}`} class="secondary-button" aria-haspopup="dialog"
-                aria-label={`Editar treinador: ${player.name}`} onClick={(event) => props.openTrainer({ kind: "edit", player }, event.currentTarget)}>Editar treinador</button>
+                aria-label={`Editar treinador: ${player.name}`} disabled={props.busy} onClick={(event) => props.openTrainer({ kind: "edit", player }, event.currentTarget)}>Editar treinador</button>
               <button class="secondary-button" aria-haspopup="dialog" aria-label={`Cartão de treinador: ${player.name}`}
                 onClick={(event) => props.openTrainer({ kind: "card", player }, event.currentTarget)}>Cartão de treinador</button>
               <button class="secondary-button" type="button" aria-haspopup="dialog" aria-label={`Analisar equipe de ${player.name}`}

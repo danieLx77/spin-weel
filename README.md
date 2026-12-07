@@ -217,3 +217,23 @@ A pasta `dist` pode ser hospedada em qualquer servidor estático com HTTPS. O bu
 - O painel de perfis, cartões e histórico carrega sob demanda. Depois de abri-lo com conexão e preparar o cache da PWA, as três funções ficam disponíveis offline. Emblemas regionais são locais. Os sprites dos Pokémon reaproveitam a fonte indicada na seção da Pokédex. A renderização usa Canvas com imagens autorizadas por CORS, e uma forma geométrica local ocupa o espaço de cada sprite indisponível, inclusive offline. A Pokédex usa seu próprio cache.
 
 `trainers.ts` administra perfis e associações. `regions.ts` e `trainer-avatars.ts` definem as paletas e os emblemas. `trainer-history.ts` valida e prepara os registros, e `trainer-card.ts` organiza as páginas e renderiza os PNGs. O BST total e médio usam o mesmo cálculo da análise de equipes em `team-analysis.ts`.
+
+### Confiabilidade e recuperação do Modo Pokémon
+
+A rodada é determinada e gravada antes de começar a animação. Durante o giro, a interface ainda mostra a etapa anterior e as ações que alteram a partida aguardam. Ao terminar, o movimento apresenta a rodada já salva. Ao recarregar, ela pode ser retomada mesmo que o giro anterior não tenha acabado. Se a gravação falhar, a rodada visível fica na etapa anterior. Um novo clique pode tentar gravar o mesmo resultado enquanto a partida seguir nessa etapa. Inventário, efeitos e operação pendente são gravados juntos, de modo que uma gravação rejeitada não consome uso.
+
+Cada gravação compara o valor bruto já lido com a cópia atual no navegador. Se outra aba gravou nesse intervalo, o aplicativo informa o conflito e pede recarga. Essa verificação usa o mesmo registro para a partida inteira e não fornece transações atômicas entre abas ou entre chaves distintas de `localStorage`. Use uma aba para editar a partida. Preferências e histórico usam registros separados.
+
+Na recuperação da partida, os identificadores de captura precisam ser únicos em todas as equipes e nas confirmações. O histórico pode conservar confirmações de Pokémon removidos ou trocados, inclusive de jogadores que saíram. O Link Cable preserva o identificador do membro e registra a transferência. Uma partida inconsistente permanece disponível para download do registro original antes de um reinício confirmado. Ausência de preferências antigas usa o padrão. Vínculos de perfil ausentes ou duplicados voltam ao avatar neutro e preservam o nome do jogador.
+
+Em **Equipes anteriores**, registros legíveis continuam disponíveis. Registros inválidos ficam preservados para exportação e separados dos registros ativos. A recuperação recalcula BST e conclusão da equipe com o catálogo atual, preservando os IDs dos Pokémon, a ordem e a composição histórica. O histórico sem registros inválidos mantém o formato de lista anterior. O formato versionado de recuperação armazena os dados legíveis e inválidos na mesma chave, uma única vez. As preferências e o histórico não são alterados ao reiniciar a partida.
+
+No **Nuzlocke**, é possível informar manualmente a geração e o tipo na primeira definição de cada etapa. Escolhas já feitas são protegidas, e o primeiro Pokémon revelado deve ser confirmado.
+
+O CI instala o Chromium da versão de Playwright fixada pelo lockfile, executa `npm run test:browser` com o build do Pages e anexa logs, capturas e traces de falhas. Para rodar a mesma suíte localmente:
+
+```sh
+npx --no-install playwright-core install chromium
+BASE_PATH=/spin-weel/ npm run build
+BASE_PATH=/spin-weel/ SPIN_BROWSER_ARTIFACTS=browser-artifacts npm run test:browser
+```

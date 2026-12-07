@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
+import { recordBrowserEvidence } from "./evidence.mjs";
 
 const base = process.env.BASE_PATH || "/";
 const screenshots = process.env.SPIN_SCREENSHOTS;
@@ -26,6 +27,7 @@ async function newPage(t, options = {}) {
   page.on("pageerror", (error) => errors.push(error.message));
   page.setDefaultTimeout(10000);
   await page.addInitScript(() => { crypto.getRandomValues = (array) => { array.fill(0); return array; }; });
+  await recordBrowserEvidence(t, page);
   t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
   await page.goto(url);
   await page.getByRole("heading", { name: "Modo Pokémon", exact: true }).waitFor();
@@ -250,4 +252,35 @@ test("falha de gravação preserva tanto o inventário quanto a operação para 
   const after = await snapshot(page);
   assert.equal(after.round.generation, 1);
   assert.equal(after.powers.uses.length, 1);
+});
+
+test("Repel e Great Ball não ficam disponíveis com um único elegível e Master rejeita candidato fora do filtro", { timeout: 25000 }, async (t) => {
+  const page = await newPage(t);
+  await enable(page);
+  await button(page, "Normal").click();
+  await page.locator(".pk-settings summary").click();
+  await page.getByRole("combobox", { name: "Estágio no modo Normal" }).selectOption("last");
+  await manual(page, 1, "ghost");
+  await inventory(page).locator("summary").click();
+  assert.ok(await button(inventory(page), "Usar Repel").isDisabled());
+  await use(page, "Master Ball");
+  const master = panel(page, "Master Ball");
+  await master.getByRole("searchbox").fill("Bulbasaur");
+  assert.equal(await button(master, "Selecionar Bulbasaur").count(), 0);
+  assert.ok(await button(master, "Confirmar uso").isDisabled());
+  await master.getByRole("searchbox").fill("Gengar");
+  await button(master, "Selecionar Gengar").click();
+  const dexOpener = button(master, "Ver Gengar na Pokédex");
+  await dexOpener.click();
+  const dex = panel(page, "Pokédex");
+  await dex.getByRole("heading", { name: "Gengar", exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await dex.waitFor({ state: "hidden" });
+  assert.equal(await dexOpener.evaluate((element) => element === document.activeElement), true);
+  assert.equal((await snapshot(page)).powers.operation.selection, "gengar");
+  await button(master, "Cancelar operação").click();
+  await button(page, "Girar pokémon").click();
+  await button(page, "Adicionar à equipe").waitFor();
+  assert.ok(await button(inventory(page), "Usar Great Ball").isDisabled());
+  assert.equal((await snapshot(page)).powers.uses.length, 0);
 });

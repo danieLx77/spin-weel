@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
+import { recordBrowserEvidence } from "./evidence.mjs";
 
 const base = process.env.BASE_PATH || "/";
 const screenshots = process.env.SPIN_SCREENSHOTS;
@@ -29,6 +30,7 @@ async function openPage(t, options = {}) {
       errors.push(event.text());
     }
   });
+  await recordBrowserEvidence(t, page);
   t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
   await page.goto(url);
   await page.getByRole("heading", { name: "Modo Pokémon", exact: true }).waitFor();

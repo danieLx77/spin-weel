@@ -3,7 +3,7 @@ import {
   canReceiveTrade, confirmTurn, draftIdentity, playableCombinations, recipient, resolveTurn, restoreChallengeGame,
   sampleDraft, turnOptions, undoTurn,
 } from "./challenge-rules.ts";
-import { currentPlayer, type Game, type Round } from "./rules.ts";
+import { undoMatchesLastDraw, currentPlayer, type Game, type Round } from "./rules.ts";
 import {
   itemIds, items, powerIdentity, validPowerConfig, type Item, type PowerConfig, type PowerOperation, type PowerUse,
 } from "./power-state.ts";
@@ -293,7 +293,8 @@ export function confirmPoweredTurn(game: Game, drawId: string, date: string): Ga
 export function powerUndoReason(game: Game) {
   if (game.powers?.operation || game.round.powers) return "Conclua ou descarte a rodada atual antes de desfazer.";
   const trade = game.powers && ledger(game.powers.uses).lastTrade;
-  return trade && game.history.length <= trade.confirmationCount ? "A última troca confirmada impede desfazer confirmações anteriores." : "";
+  if (trade && game.history.length <= trade.confirmationCount) return "A última troca confirmada impede desfazer confirmações anteriores.";
+  return undoMatchesLastDraw(game) ? "" : "A confirmação não corresponde a um único Pokémon desta equipe.";
 }
 
 export function undoPoweredTurn(game: Game): Game {
@@ -316,6 +317,28 @@ function validRoundPowers(round: Round, uses: PowerUse[]) {
       use.item === "master" && effects.uses.includes(use.id) && use.after?.pokemon?.includes(round.result!))));
 }
 
+function validEffect(use: PowerUse) {
+  const before = use.before?.pokemon;
+  const after = use.after?.pokemon;
+  const list = (values: string[] | undefined) => Array.isArray(values) && values.length > 0 &&
+    values.every((id) => byPokemonId.has(id));
+  switch (use.item) {
+    case "map": return use.phase === "generation" && Number.isInteger(use.after?.generation) &&
+      use.after!.generation! >= 1 && use.after!.generation! <= 9;
+    case "flute": return use.phase === "type" && allTypes.includes(use.after?.type!);
+    case "repel": return use.phase === "selection" && list(before) && before?.length === 1;
+    case "master": return use.phase === "selection" && list(after) && after?.length === 1 &&
+      (before === undefined || list(before));
+    case "great": return list(before) && list(after) &&
+      (use.phase === "revealed" ? before?.length === 2 && after?.length === 1 && before.includes(after[0])
+        : use.phase === "selection" && before?.length === after?.length);
+    case "cable": return use.phase === "between" && use.owner !== use.beneficiary && use.actor === use.owner &&
+      typeof use.trade?.offer === "string" && !!use.trade.offer && typeof use.trade.request === "string" &&
+      !!use.trade.request && use.trade.offer !== use.trade.request && list(before) && list(after) &&
+      before?.length === 2 && after?.length === 2 && before[0] === after[1] && before[1] === after[0];
+  }
+}
+
 export function restorePoweredGame(raw: string | null): Game {
   const game = restoreChallengeGame(raw);
   const state = game.powers;
@@ -324,11 +347,11 @@ export function restorePoweredGame(raw: string | null): Game {
   if (!state || !validPowerConfig(state.config) || !Array.isArray(state.uses) ||
       !state.uses.every((use) => use && typeof use.id === "string" && use.id &&
         itemIds.includes(use.item) && typeof use.owner === "string" && typeof use.actor === "string" &&
-        typeof use.beneficiary === "string" && Number.isFinite(Date.parse(use.date)) &&
+        typeof use.beneficiary === "string" && typeof use.date === "string" && Number.isFinite(Date.parse(use.date)) &&
         ["generation", "type", "selection", "revealed", "between"].includes(use.phase) &&
         !!use.names && [use.names.owner, use.names.actor, use.names.beneficiary].every((name) => typeof name === "string") &&
         Number.isInteger(use.confirmationCount) && use.confirmationCount >= 0 &&
-        (use.item !== "cable" || typeof use.trade?.offer === "string" && typeof use.trade.request === "string")) ||
+        validEffect(use)) ||
       new Set(state.uses.map(({ id }) => id)).size !== state.uses.length ||
       state.uses.some(({ owner, item }) => !state.config.enabled || !state.config.allowances[item].enabled ||
         usedCount(game, owner, item) > state.config.allowances[item].quantity) ||
@@ -337,7 +360,8 @@ export function restorePoweredGame(raw: string | null): Game {
         (challenge?.before.round && !validRoundPowers(challenge.before.round, state.uses))) ||
       (game.round.powers && game.round.result && !turnOptions(game).candidates.some(({ id }) => id === game.round.result))) return invalid();
   const operation = state.operation;
-  if (!operation) return game;
+  if (operation === undefined) return game;
+  if (!operation || typeof operation !== "object") return invalid();
   if (!itemIds.includes(operation.item) || typeof operation.id !== "string" || !operation.id ||
       state.uses.some(({ id }) => id === operation.id) || typeof operation.authorized !== "boolean" ||
       operation.actor !== (operation.item === "cable" ? operation.owner : game.currentId) ||
