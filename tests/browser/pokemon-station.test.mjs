@@ -77,6 +77,15 @@ test("estação é responsiva, mantém a etapa ativa e permite trocar o tema sem
     assert.equal(await wheels.count(), width <= 800 ? 1 : 3);
     if (width >= 1280) assert.ok(await wheels.first().locator(".wheel-frame").evaluate((el) => el.offsetWidth >= 300));
   }
+  await page.setViewportSize({ width: 320, height: 900 });
+  const headerFitsWithWideFont = await page.evaluate(() => {
+    const root = document.documentElement;
+    root.style.fontFamily = '"DejaVu Sans", sans-serif';
+    const fits = root.scrollWidth <= innerWidth + 1;
+    root.style.removeProperty("font-family");
+    return fits;
+  });
+  assert.ok(headerFitsWithWideFont, "Cabeçalho de 320px ultrapassa a viewport com DejaVu Sans");
   const theme = () => page.evaluate(() => ({
     canvas: getComputedStyle(document.documentElement).backgroundColor,
     accent: getComputedStyle(document.querySelector(".pk-page")).getPropertyValue("--pk-region-accent"),

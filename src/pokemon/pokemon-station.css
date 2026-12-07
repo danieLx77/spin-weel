@@ -406,11 +406,11 @@
   .pk-header h1 { width: 100%; font-size: 1.42rem; }
   .pk-header-actions {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-columns: minmax(min-content, auto) minmax(min-content, auto) minmax(min-content, 1fr);
     gap: 4px;
     width: 100%;
   }
-  .pk-header-action { gap: 4px; font-size: var(--pk-type-small); padding-inline: 6px; text-align: start; }
+  .pk-page .pk-header-action { gap: 4px; font-size: var(--pk-type-small); padding-inline: 6px; text-align: start; }
   .pk-sequence li { gap: 3px; padding-inline: 4px; font-size: var(--pk-type-small); }
   .pk-team-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pk-header-action > svg { width: 15px; height: 15px; }
