@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import { recordBrowserEvidence } from "./evidence.mjs";
+import { openMenuSection, closeMenu } from "./pokemon-menu.mjs";
 
 const base = process.env.BASE_PATH || "/";
 const pictures = process.env.SPIN_TRAINER_SCREENSHOTS;
@@ -54,6 +55,7 @@ async function manual(page, type) {
 }
 
 async function saveHistory(page) {
+  await openMenuSection(page, "Treinadores e equipes");
   await button(page, "Salvar dinâmica").click();
   const save = dialog(page, "Salvar dinâmica");
   await button(save, "Confirmar salvamento").click();
@@ -125,7 +127,7 @@ test("perfis, catálogo de emblemas, nove temas e reutilização preservam parti
   await button(page, "Normal").click();
   assert.deepEqual(await wheelThemes(), ["poke", "great", "ultra"]);
   const region = page.locator(".pk-regional-themes");
-  await region.locator("summary").click();
+  await openMenuSection(page, "Temas regionais");
   for (const theme of ["Kanto", "Johto", "Hoenn", "Sinnoh", "Unova", "Kalos", "Alola", "Galar", "Paldea"]) {
     await region.getByRole("radio", { name: theme, exact: true }).check();
     assert.equal(await page.locator(".pk-page").getAttribute("data-region"), theme.toLowerCase());
@@ -134,9 +136,10 @@ test("perfis, catálogo de emblemas, nove temas e reutilização preservam parti
   if (pictures) await region.screenshot({ path: join(pictures, "m6-temas.png") });
   await page.reload();
   assert.equal(await page.locator(".pk-page").getAttribute("data-region"), "paldea");
-  await region.locator("summary").click();
+  await openMenuSection(page, "Temas regionais");
   await region.getByRole("radio", { name: "Volta", exact: true }).check();
   assert.equal(await page.locator(".pk-page").getAttribute("data-region"), "volta");
+  await closeMenu(page);
   await button(page, "Reiniciar dinâmica").click();
   assert.equal((await state(page)).players[0].name, "Érica da Rota");
   await edit(page, "Érica da Rota").click();
@@ -176,9 +179,11 @@ test("cartões reais, modelos, Pokédex em modal aninhado, paginação e histór
   await dialog(page, "Salvar dinâmica").getByText(/já está salva/).waitFor();
   assert.equal((await state(page, historyKey)).length, 1);
   await close(page, "Salvar dinâmica");
+  await closeMenu(page);
   assert.deepEqual(await state(page), previous);
   await button(page, "Reiniciar dinâmica").click();
   await page.reload();
+  await openMenuSection(page, "Pokédex, análises e histórico");
   await button(page, "Equipes anteriores").click();
   const history = dialog(page, "Equipes anteriores");
   await button(history, "Cartão anterior de Jogador 1").click();
@@ -221,6 +226,7 @@ test("cartão completo respeita nome longo, formas, paginação e fallback em 32
   await close(page, "Cartão de treinador");
   await saveHistory(page);
   await close(page, "Salvar dinâmica");
+  await closeMenu(page);
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await page.waitForFunction(async () => {
     const entries = await caches.keys();
@@ -228,11 +234,13 @@ test("cartão completo respeita nome longo, formas, paginação e fallback em 32
   });
   await page.context().setOffline(true);
   await page.reload({ waitUntil: "domcontentloaded" });
+  await openMenuSection(page, "Pokédex, análises e histórico");
   await button(page, "Equipes anteriores").click();
   const history = dialog(page, "Equipes anteriores");
   await button(history, `Cartão anterior de ${name}`).click();
   await readPNG(page, history, 1200, 1138);
   await close(page, "Equipes anteriores");
+  await closeMenu(page);
   await edit(page, name).click();
   await dialog(page, "Editar treinador").getByLabel("Nome do treinador").waitFor();
 });
@@ -243,6 +251,7 @@ test("histórico reabre e exporta registro íntegro entre entradas inválidas", 
   await button(page, "Adicionar à equipe").click();
   await saveHistory(page);
   await close(page, "Salvar dinâmica");
+  await closeMenu(page);
   const raw = await page.evaluate((key) => {
     const original = JSON.parse(localStorage.getItem(key));
     const corrupt = { ...original[0], id: "invalid", capacity: 999 };
@@ -253,6 +262,7 @@ test("histórico reabre e exporta registro íntegro entre entradas inválidas", 
     return raw;
   }, historyKey);
   await page.reload();
+  await openMenuSection(page, "Pokédex, análises e histórico");
   await button(page, "Equipes anteriores").click();
   const history = dialog(page, "Equipes anteriores");
   await history.getByText("Registros preservados para recuperação: 1.").waitFor();

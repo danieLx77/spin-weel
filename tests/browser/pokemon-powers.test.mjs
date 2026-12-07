@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import { recordBrowserEvidence } from "./evidence.mjs";
+import { openMenuSection, closeMenu } from "./pokemon-menu.mjs";
 
 const base = process.env.BASE_PATH || "/";
 const screenshots = process.env.SPIN_SCREENSHOTS;
@@ -39,9 +40,14 @@ const panel = (page, name) => page.getByRole("dialog", { name, exact: true });
 const inventory = (page, number = 1) => page.locator(".pk-inventory").nth(number - 1);
 const snapshot = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
 const use = async (page, item, number = 1) => {
-  const target = inventory(page, number);
-  if (await target.getAttribute("open") === null) await target.locator("summary").click();
-  await button(target, `Usar ${item}`).click();
+  await closeMenu(page);
+  if (number === 1) await button(page, `Usar ${item}`).click();
+  else {
+    await openMenuSection(page, "Itens e poderes especiais");
+    const target = inventory(page, number);
+    if (await target.getAttribute("open") === null) await target.locator("summary").click();
+    await button(target, `Usar ${item}`).click();
+  }
   await panel(page, item).waitFor();
 };
 async function photo(locator, name) {
@@ -52,7 +58,7 @@ async function photo(locator, name) {
 }
 async function enable(page, count) {
   const settings = page.locator(".pk-power-settings");
-  await settings.locator("summary").click();
+  await openMenuSection(page, "Itens e poderes especiais");
   await settings.getByRole("checkbox", { name: "Ativar itens especiais" }).check();
   if (count) {
     const input = settings.getByRole("spinbutton", { name: "Usos iniciais de Great Ball" });
@@ -60,7 +66,7 @@ async function enable(page, count) {
     await input.press("Tab");
   }
   await button(settings, "Aplicar configuração de itens").click();
-  await settings.locator("summary").click();
+  await closeMenu(page);
 }
 async function manual(page, generation, type) {
   const section = page.locator(".pk-manual");
@@ -71,7 +77,7 @@ async function manual(page, generation, type) {
 }
 async function challenge(page, name) {
   const config = page.locator(".pk-challenge-config");
-  if (await config.getAttribute("open") === null) await config.locator("summary").first().click();
+  await openMenuSection(page, "Modos de desafio");
   const radio = config.getByRole("radio", { name, exact: true });
   await radio.focus();
   await page.keyboard.press("Space");
@@ -81,8 +87,10 @@ async function challenge(page, name) {
 test("Town Map, Poké Flute, Repel e Great Ball mantêm escolhas após recarga e permitem captura", async (t) => {
   const page = await newPage(t);
   await enable(page, 3);
-  await inventory(page).locator("summary").click();
+  await openMenuSection(page, "Itens e poderes especiais");
+  if (await inventory(page).getAttribute("open") === null) await inventory(page).locator("summary").click();
   await photo(inventory(page), "m4-inventario.png");
+  await closeMenu(page);
   await button(page, "Normal").click();
   await use(page, "Town Map");
   await panel(page, "Town Map").getByRole("combobox", { name: "Geração permitida" }).selectOption("1");
@@ -200,6 +208,7 @@ test("Link Cable retoma a proposta em tela móvel, recusa sem custo e aceita com
   assert.equal((await snapshot(page)).players[0].team[0].pokemonId, "charmander");
   assert.equal((await snapshot(page)).players[1].team[0].pokemonId, "bulbasaur");
   assert.ok(await button(page, "Desfazer última confirmação").isDisabled());
+  await openMenuSection(page, "Pokédex, análises e histórico");
   await page.locator(".pk-power-history summary").click();
   assert.match(await page.locator(".pk-power-history").textContent(), /Link Cable.*1 uso/);
 });
@@ -209,7 +218,8 @@ test("preset personalizado recupera quantidades e Nuzlocke bloqueia a ativação
   await enable(page);
   await challenge(page, "Nuzlocke");
   await button(page, "Iniciar Nuzlocke").click();
-  await inventory(page).locator("summary").click();
+  await openMenuSection(page, "Itens e poderes especiais");
+  if (await inventory(page).getAttribute("open") === null) await inventory(page).locator("summary").click();
   assert.ok(await button(inventory(page), "Usar Town Map").isDisabled());
   assert.match(await inventory(page).textContent(), /aceitação obrigatória/);
   await challenge(page, "Personalizado");
@@ -258,10 +268,12 @@ test("Repel e Great Ball não ficam disponíveis com um único elegível e Maste
   const page = await newPage(t);
   await enable(page);
   await button(page, "Normal").click();
-  await page.locator(".pk-settings summary").click();
+  await openMenuSection(page, "Filtros e configurações");
   await page.getByRole("combobox", { name: "Estágio no modo Normal" }).selectOption("last");
+  await closeMenu(page);
   await manual(page, 1, "ghost");
-  await inventory(page).locator("summary").click();
+  await openMenuSection(page, "Itens e poderes especiais");
+  if (await inventory(page).getAttribute("open") === null) await inventory(page).locator("summary").click();
   assert.ok(await button(inventory(page), "Usar Repel").isDisabled());
   await use(page, "Master Ball");
   const master = panel(page, "Master Ball");
@@ -281,6 +293,7 @@ test("Repel e Great Ball não ficam disponíveis com um único elegível e Maste
   await button(master, "Cancelar operação").click();
   await button(page, "Girar pokémon").click();
   await button(page, "Adicionar à equipe").waitFor();
+  await openMenuSection(page, "Itens e poderes especiais");
   assert.ok(await button(inventory(page), "Usar Great Ball").isDisabled());
   assert.equal((await snapshot(page)).powers.uses.length, 0);
 });

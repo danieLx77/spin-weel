@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import { recordBrowserEvidence } from "./evidence.mjs";
+import { openMenuSection, closeMenu } from "./pokemon-menu.mjs";
 
 const base = process.env.BASE_PATH || "/";
 const screenshots = process.env.SPIN_SCREENSHOTS;
@@ -111,6 +112,7 @@ test("equipe vazia, captura pendente, adição, desfazer, remoção, limpeza e r
 
   await manual(page, 1, "fire");
   await button(page, "Adicionar à equipe").click();
+  await page.locator(".pk-team").first().getByText("Gerenciar equipe", { exact: true }).click();
   await page.getByRole("button", { name: "Remover Charmander da equipe de Jogador 1" }).click();
   await openAnalysis(page);
   assert.match(await panel(page).textContent(), /Equipe vazia/);
@@ -122,6 +124,7 @@ test("equipe vazia, captura pendente, adição, desfazer, remoção, limpeza e r
   assert.match(await panel(page).textContent(), /Totodile/);
   await closeAnalysis(page);
   page.once("dialog", (event) => void event.accept());
+  await page.locator(".pk-team").nth(1).getByText("Gerenciar equipe", { exact: true }).click();
   await page.locator(".pk-team").nth(1).getByRole("button", { name: "Limpar equipe" }).click();
   await openAnalysis(page, 2);
   assert.match(await panel(page).textContent(), /Equipe vazia/);
@@ -192,9 +195,10 @@ test("equipe completa, gráficos, defesa, cobertura, destaques e Pokédex na se�
 test("Link Cable atualiza as duas análises e a comparação permite escolher três jogadores", async (t) => {
   const page = await openPage(t);
   const settings = page.locator(".pk-power-settings");
-  await settings.locator("summary").click();
+  await openMenuSection(page, "Itens e poderes especiais");
   await settings.getByRole("checkbox", { name: "Ativar itens especiais" }).check();
   await button(settings, "Aplicar configuração de itens").click();
+  await closeMenu(page);
   await button(page, "Adicionar jogador").click();
   await manual(page, 1, "grass");
   await button(page, "Adicionar à equipe").click();
@@ -219,8 +223,7 @@ test("Link Cable atualiza as duas análises e a comparação permite escolher tr
   await photo(modal(page), "m5-comparacao.png");
   await closeAnalysis(page);
 
-  await page.locator(".pk-inventory").first().locator("summary").click();
-  await button(page.locator(".pk-inventory").first(), "Usar Link Cable").click();
+  await button(page, "Usar Link Cable com Jogador 1").click();
   const link = page.getByRole("dialog", { name: "Link Cable" });
   await link.getByRole("combobox", { name: "Pokémon oferecido" }).selectOption({ label: "Bulbasaur" });
   await link.getByRole("combobox", { name: "Equipe destinatária" }).selectOption("player-2");

@@ -2,10 +2,10 @@ import { For } from "solid-js";
 import { regionalThemes, regionTheme, type RegionalTheme } from "./regions";
 
 export function RegionalThemes(props: { value: RegionalTheme; select: (theme: RegionalTheme) => void }) {
-  return <details class="pk-panel pk-regional-themes">
-    <summary>Tema regional <span class="muted">· {regionTheme(props.value).name}</span>
+  return <section class="pk-regional-themes">
+    <h3>Tema regional <span class="muted">· {regionTheme(props.value).name}</span>
       <span class="pk-region-sample pk-region-current" data-motif={regionTheme(props.value).pattern} aria-hidden="true" />
-    </summary>
+    </h3>
     <fieldset class="pk-region-options">
       <legend class="sr-only">Escolher tema regional</legend>
       <For each={regionalThemes}>{(id) => {
@@ -17,5 +17,5 @@ export function RegionalThemes(props: { value: RegionalTheme; select: (theme: Re
         </label>;
       }}</For>
     </fieldset>
-  </details>;
+  </section>;
 }

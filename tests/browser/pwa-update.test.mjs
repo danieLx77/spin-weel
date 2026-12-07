@@ -3,10 +3,12 @@ import { test } from "node:test";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright-core";
 import { build, preview } from "vite";
 import { recordBrowserEvidence } from "./evidence.mjs";
 import { securityHeaders } from "../../security-policy.mjs";
+import { openMenuSection } from "./pokemon-menu.mjs";
 
 const base = process.env.BASE_PATH || "/";
 const gameKey = "volta:pokemon:v1";
@@ -24,6 +26,15 @@ async function hasCache(page, file) {
       (await (await caches.open(key)).keys()).map((entry) => entry.url)))).flat();
     return urls.some((url) => url.endsWith("/" + name));
   }, file);
+}
+
+async function eventually(check, message) {
+  const deadline = Date.now() + 10000;
+  do {
+    if (await check()) return;
+    await delay(100);
+  } while (Date.now() < deadline);
+  assert.fail(message);
 }
 
 test("atualização invalida o chunk opcional alterado e preserva a partida", { timeout: 55000 }, async (t) => {
@@ -59,11 +70,15 @@ test("atualização invalida o chunk opcional alterado e preserva a partida", { 
       });
     },
   }] });
-  t.after(async () => { await new Promise((resolve) => server.httpServer.close(resolve)); });
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
   const page = await browser.newPage({ reducedMotion: "reduce" });
+  page.setDefaultTimeout(10000);
   await recordBrowserEvidence(t, page);
-  t.after(() => browser.close());
+  t.after(async () => {
+    await browser.close();
+    server.httpServer.closeAllConnections();
+    await new Promise((resolve) => server.httpServer.close(resolve));
+  });
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}#pokemon`);
   await page.getByRole("heading", { name: "Modo Pokémon" }).waitFor();
   const manual = page.locator(".pk-manual");
@@ -71,26 +86,34 @@ test("atualização invalida o chunk opcional alterado e preserva a partida", { 
   await manual.getByRole("combobox", { name: "Geração" }).selectOption("1");
   await manual.getByRole("combobox", { name: "Tipo" }).selectOption("grass");
   const openHistory = page.getByRole("button", { name: "Equipes anteriores", exact: true });
+  await openMenuSection(page, "Pokédex, análises e histórico");
   await openHistory.click();
   await page.getByText(originalText, { exact: true }).waitFor();
   await page.keyboard.press("Escape");
-  await page.waitForFunction(async (name) => {
-    if (!navigator.serviceWorker.controller) return false;
-    return (await Promise.all((await caches.keys()).map(async (key) =>
-      (await (await caches.open(key)).keys()).some((entry) => entry.url.endsWith("/" + name))))).some(Boolean);
-  }, before);
+  await eventually(() => hasCache(page, before), "A primeira versão não armazenou o histórico no cache.");
   const saved = await page.evaluate((key) => localStorage.getItem(key), gameKey);
 
   latest = true;
   await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
-  await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.waiting));
-  await page.evaluate(() => new Promise((resolve) => {
-    navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true });
-    void navigator.serviceWorker.getRegistration().then((registration) => registration.waiting.postMessage("SKIP_WAITING"));
+  await eventually(() => page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration())?.waiting)),
+    "A segunda versão não chegou ao estado de espera.");
+  assert.ok(await page.evaluate(async () => {
+    const worker = (await navigator.serviceWorker.getRegistration())?.waiting;
+    if (!worker) return false;
+    worker.postMessage("SKIP_WAITING");
+    return true;
   }));
+  await eventually(async () => {
+    const activated = await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      return registration?.active?.state === "activated" && !registration.waiting;
+    });
+    return activated && !await hasCache(page, before);
+  }, "A primeira versão ainda está ativa ou o chunk antigo continua no cache.");
   await page.reload();
   assert.equal(await page.evaluate((key) => localStorage.getItem(key), gameKey), saved);
   assert.equal(await hasCache(page, before), false);
+  await openMenuSection(page, "Pokédex, análises e histórico");
   await openHistory.click();
   await page.getByText(nextText, { exact: true }).waitFor();
 });

@@ -13,7 +13,7 @@ export function PokemonDraft(props: {
     <section class="pk-draft" aria-labelledby="pk-draft-title">
       <div class="pk-section-heading">
         <div>
-          <h3 id="pk-draft-title">Draft de <TrainerIdentity name={props.player} profile={props.trainer} /></h3>
+          <h3 id="pk-draft-title" tabindex="-1">Draft de <TrainerIdentity name={props.player} profile={props.trainer} /></h3>
           <p role="status">{props.ids.length < props.size
             ? `A rodada tem ${props.ids.length} de ${props.size} candidatos configurados. Todos os elegíveis estão aqui.`
             : `Escolha um dos ${props.ids.length} candidatos.`}</p>

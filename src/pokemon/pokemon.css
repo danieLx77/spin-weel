@@ -49,29 +49,7 @@
 .pk-status:empty {
   display: none;
 }
-.pk-wheels {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-  gap: 10px;
-  margin-top: 16px;
-}
-.pk-wheel-card {
-  min-width: 0;
-  border: 1px solid var(--line);
-  background: #fafafa;
-  border-radius: var(--radius);
-  padding: 14px 8px 10px;
-  text-align: center;
-  display: grid;
-  justify-items: center;
-  align-content: start;
-}
-.pk-wheel-card h3 {
-  font-size: 15px;
-  font-weight: 650;
-}
 .pk-wheel-card .wheel-stage {
-  width: min(100%, 262px);
   height: auto;
   aspect-ratio: 1;
   order: initial;
@@ -84,11 +62,6 @@
 .pk-wheel-card .wheel-center {
   width: max(44px, 21%);
   height: max(44px, 21%);
-}
-.pk-wheel-result {
-  min-height: 2.6em;
-  color: var(--muted);
-  margin-top: 3px;
 }
 .pk-complete {
   padding: 12px 14px;
@@ -282,21 +255,12 @@
     flex-wrap: wrap;
     align-items: flex-start;
   }
-  .pk-wheels {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .pk-wheel-card:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-  .pk-wheel-card:last-child:nth-child(odd) .wheel-stage {
-    max-width: 210px;
-  }
   .pk-choice-field .pk-check-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-/* The type wheel keeps the catalog's colors. The rim and hub carry its theme. */
+/* The rim and hub share the themed sector palette. */
 .pk-page [data-theme="poke"], .pk-ball[data-ball="poke"] {
   --pk-accent: #be243a;
   --pk-rim: #922737;
@@ -305,11 +269,11 @@
   --pk-mark: #fff4ee;
 }
 .pk-page [data-theme="great"], .pk-ball[data-ball="great"] {
-  --pk-accent: #2759a5;
-  --pk-rim: #224781;
-  --pk-light: #eef5ff;
-  --pk-shell: #3978df;
-  --pk-mark: #e23247;
+  --pk-accent: #28569b;
+  --pk-rim: #10294f;
+  --pk-light: #eaf1fb;
+  --pk-shell: #16366b;
+  --pk-mark: #c93649;
 }
 .pk-page [data-theme="ultra"], .pk-ball[data-ball="ultra"] {
   --pk-accent: #87600b;
@@ -321,14 +285,6 @@
 .pk-page [data-theme="classic"] {
   --pk-accent: #52525b;
   --pk-light: #f4f4f5;
-}
-.pk-wheel-card[data-theme]:not([data-theme="classic"]) {
-  border-top: 3px solid var(--pk-accent);
-  background: linear-gradient(180deg, var(--pk-light), #fff 85%);
-}
-.pk-wheel-card[data-theme]:not([data-theme="classic"]).pk-current {
-  border-color: var(--pk-accent);
-  box-shadow: inset 0 0 0 1px var(--pk-accent);
 }
 .pk-wheel-display {
   width: 100%;
@@ -564,8 +520,6 @@
   }
 }
 @media (max-width: 480px) {
-  .pk-wheels { grid-template-columns: minmax(0, 1fr); }
-  .pk-wheel-card:last-child:nth-child(odd) .wheel-stage { max-width: 262px; }
 }
 
 .pk-dex {

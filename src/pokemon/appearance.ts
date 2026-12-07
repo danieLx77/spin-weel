@@ -12,8 +12,8 @@ export const themes = {
     palette: ["#a01e35", "#fce2df", "#c53a49", "#fff2e9", "#8d3049", "#f4c4bd", "#b12a37", "#ffe8d8"],
   },
   great: {
-    name: "Great Ball", rim: "#224781", pin: "#ffdce2", well: "#e7f1ff",
-    palette: ["#214888", "#dcecff", "#3065b7", "#f5f0fb", "#594794", "#c7dcf8", "#aa344c", "#e3eeff"],
+    name: "Great Ball", rim: "#10294F", pin: "#EAF1FB", well: "#EAF1FB",
+    palette: ["#16366B", "#EAF1FB", "#28569B", "#D5E2F5", "#C93649", "#EAF1FB", "#10294F", "#D5E2F5"],
   },
   ultra: {
     name: "Ultra Ball", rim: "#35322b", pin: "#ffe094", well: "#fff3d2",
@@ -60,9 +60,9 @@ export function readAppearance(raw: string | null): Appearance {
   return defaults;
 }
 
-export function wheelColors(step: WheelStep, id: ThemeId, base: readonly string[]) {
+export function wheelColors(id: ThemeId, base: readonly string[]) {
   const theme = themes[id];
-  if (step === "type" || !("palette" in theme)) return base;
+  if (!("palette" in theme)) return base;
   return base.map((_, index) => {
     const colorIndex = index % theme.palette.length;
     return index > 0 && index === base.length - 1 && colorIndex === 0 ? theme.palette[2] : theme.palette[colorIndex];

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import { recordBrowserEvidence } from "./evidence.mjs";
+import { openMenuSection, closeMenu } from "./pokemon-menu.mjs";
 
 const base = process.env.BASE_PATH || "/";
 const screenshots = process.env.SPIN_SCREENSHOTS;
@@ -45,7 +46,7 @@ async function newPage(t, options = {}) {
 }
 
 async function selectChallenge(page, name) {
-  if (await config(page).getAttribute("open") === null) await config(page).locator("summary").first().click();
+  await openMenuSection(page, "Modos de desafio");
   await config(page).getByRole("radio", { name, exact: true }).focus();
   await page.keyboard.press("Space");
   assert.ok(await config(page).getByRole("radio", { name, exact: true }).isChecked());
@@ -127,7 +128,7 @@ test("Monotype, Regional, Rainbow, Little Cup e Legendary usam os filtros que de
   assert.ok(await action(page, "Inicial").isDisabled());
   await manual(page, 1);
   assert.equal((await snapshot(page)).round.type, "flying");
-  assert.ok(await action(page, "Girar tipo").isDisabled());
+  assert.ok(await page.locator('.pk-wheel-card[data-step="type"] > button').isDisabled());
   assert.match(await page.locator(".pk-challenge-round").textContent(), /Tipo fixo.*Voador/);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
 
@@ -137,7 +138,7 @@ test("Monotype, Regional, Rainbow, Little Cup e Legendary usam os filtros que de
   await field(page, "Geração de todas as equipes").selectOption("2");
   await action(page, "Iniciar Regional").click();
   assert.equal((await snapshot(page)).round.generation, 2);
-  assert.ok(await action(page, "Girar geração").isDisabled());
+  assert.ok(await page.locator('.pk-wheel-card[data-step="generation"] > button').isDisabled());
 
   await selectChallenge(page, "Rainbow");
   await action(page, "Iniciar Rainbow").click();
@@ -257,16 +258,18 @@ test("perfil durante giro Draft é bloqueado e geração persistida aparece apó
 test("Nuzlocke aceita geração e primeiro tipo manual, retém resultado e bloqueia poderes", { timeout: 20000 }, async (t) => {
   const page = await newPage(t);
   const powers = page.locator(".pk-power-settings");
-  await powers.locator("summary").click();
+  await openMenuSection(page, "Itens e poderes especiais");
   await powers.getByRole("checkbox", { name: "Ativar itens especiais" }).check();
   await action(powers, "Aplicar configuração de itens").click();
   await selectChallenge(page, "Nuzlocke");
   await action(page, "Iniciar Nuzlocke").click();
+  await openMenuSection(page, "Itens e poderes especiais");
   const inventory = page.locator(".pk-inventory").first();
   await inventory.locator("summary").click();
   const items = await inventory.getByRole("button", { name: /^Usar / }).all();
   assert.equal(items.length, 6);
   for (const item of items) assert.ok(await item.isDisabled());
+  await closeMenu(page);
   await manual(page, 1);
   assert.ok(await page.locator(".pk-manual select").nth(0).isDisabled());
   assert.ok(await page.locator(".pk-manual select").nth(1).isEnabled());

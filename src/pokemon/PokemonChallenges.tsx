@@ -81,8 +81,8 @@ export function PokemonChallenges(props: {
   }
 
   return (
-    <details class="pk-panel pk-challenge-config">
-      <summary>Modo de desafio · {challenges[props.game.challenge?.id ?? "classic"].name}</summary>
+    <section class="pk-challenge-config">
+      <h3>Modo de desafio · {challenges[props.game.challenge?.id ?? "classic"].name}</h3>
       <fieldset disabled={props.disabled} class="pk-challenge-body">
         <legend class="sr-only">Selecionar desafio</legend>
         <div class="pk-challenge-grid">
@@ -228,12 +228,10 @@ export function PokemonChallenges(props: {
             <Show when={settings().draft > 0}><p>O inicial compatível continua sendo sorteado individualmente.</p></Show>
             <Show when={preview().error}><p class="pk-challenge-error" role="status">{preview().error}</p></Show>
           </div>
-          <button class="primary" disabled={!!preview().error} onClick={(event) => {
-            if (props.start(selected(), settings(), custom() ? powerConfig() : undefined)) event.currentTarget.closest("details")?.removeAttribute("open");
-          }}>Iniciar {challenges[selected()].name}</button>
+          <button class="primary" disabled={!!preview().error} onClick={() => props.start(selected(), settings(), custom() ? powerConfig() : undefined)}>Iniciar {challenges[selected()].name}</button>
         </div>
       </fieldset>
-    </details>
+    </section>
   );
 }
 
@@ -248,7 +246,6 @@ export function ChallengeRoundInfo(props: {
   });
   return (
     <div class="pk-challenge-round">
-      <strong>{challenges[state().id].name}</strong>
       <Show when={state().settings.rival !== "off"}>
         <span>Destinatário · <Show when={receiver()} fallback="aguardando seleção">{(player) => <TrainerIdentity name={player().name} profile={trainerFor(props.game, player())} />}</Show></span>
         <Show when={state().settings.rival === "manual" && props.game.players.length > 2}>
@@ -257,7 +254,6 @@ export function ChallengeRoundInfo(props: {
             set={props.setTarget} /></fieldset>
         </Show>
       </Show>
-      <Show when={receiver()}>{(player) => <span>Equipe {player().team.length}/{props.game.teamSize}</span>}</Show>
       <Show when={props.view.fixedGeneration}>{(generation) => <span>Geração fixa · {generations[generation() - 1].name}</span>}</Show>
       <Show when={props.view.fixedType}>{(type) => <span>Tipo fixo · <TypeTag type={type()} /></span>}</Show>
       <Show when={state().mirror}>{(round) => <span>Combinação compartilhada · {round().confirmed.length}/{round().participants.length} confirmados</span>}</Show>
