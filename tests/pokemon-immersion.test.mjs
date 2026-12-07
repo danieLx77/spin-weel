@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  APPEARANCE_KEY, defaultAppearance, readAppearance, themeIds, wheelColors, wheelSteps,
+  APPEARANCE_KEY, defaultAppearance, readAppearance, themes, wheelColors, wheelSteps,
 } from "../src/pokemon/appearance.ts";
 import { pokemonAudio } from "../src/pokemon/audio.ts";
 import { createCapture } from "../src/pokemon/capture.ts";
@@ -27,13 +27,14 @@ test("aparência aplica padrões, migra preferências parciais e salva cada role
   });
 });
 
-test("temas preservam a paleta dos tipos e mantêm setores adjacentes distintos", () => {
+test("temas mantêm setores adjacentes distintos, incluindo a Super Ball escura e a paleta tradicional", () => {
   const base = allTypes.map((id) => types[id].color);
-  for (const theme of themeIds) assert.deepEqual(wheelColors("type", theme, base), base);
-  assert.deepEqual(wheelColors("result", "classic", base), base);
+  assert.deepEqual(wheelColors("classic", base), base);
+  assert.equal(themes.great.rim, "#10294F");
+  assert.equal(wheelColors("great", base)[0], "#16366B");
   for (const theme of ["poke", "great", "ultra"]) {
     for (const length of [2, 8, 9, 17, 28, 40]) {
-      const colors = wheelColors("result", theme, Array(length).fill("#ffffff"));
+      const colors = wheelColors(theme, Array(length).fill("#ffffff"));
       assert.equal(colors.length, length);
       assert.ok(colors.every((color, index) => color !== colors[(index + 1) % length]));
     }

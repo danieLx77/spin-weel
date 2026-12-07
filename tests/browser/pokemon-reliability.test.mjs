@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import { recordBrowserEvidence } from "./evidence.mjs";
+import { openMenuSection, closeMenu } from "./pokemon-menu.mjs";
 
 const base = process.env.BASE_PATH || "/";
 const gameKey = "volta:pokemon:v1";
@@ -58,11 +59,11 @@ test("cache frio carrega a roleta tradicional e informa o módulo Pokémon indis
 test("PWA aquecida opera Draft, item, confirmação, desfazer, Pokédex, análise, histórico e PNG sem rede", { timeout: 55000 }, async (t) => {
   const page = await open(t);
   const settings = page.locator(".pk-power-settings");
-  await settings.locator("summary").click();
+  await openMenuSection(page, "Itens e poderes especiais");
   await settings.getByRole("checkbox", { name: "Ativar itens especiais" }).check();
   await button(settings, "Aplicar configuração de itens").click();
   const config = page.locator(".pk-challenge-config");
-  await config.locator("summary").first().click();
+  await openMenuSection(page, "Modos de desafio");
   const selectDraft = config.getByRole("radio", { name: "Draft", exact: true });
   await selectDraft.focus();
   await selectDraft.press("Space");
@@ -84,8 +85,7 @@ test("PWA aquecida opera Draft, item, confirmação, desfazer, Pokédex, anális
   await page.context().setOffline(true);
   await page.reload({ waitUntil: "domcontentloaded" });
 
-  const pack = page.locator(".pk-inventory").first();
-  await pack.locator("summary").click();
+  const pack = page.locator(".pk-context-items");
   await button(pack, "Usar Town Map").click();
   const map = page.getByRole("dialog", { name: "Town Map" });
   await map.getByRole("combobox").selectOption("1");
@@ -110,10 +110,12 @@ test("PWA aquecida opera Draft, item, confirmação, desfazer, Pokédex, anális
   await page.getByRole("tab", { name: "Resumo" }).waitFor();
   await closeDialog(page, /^Análise de equipe/);
 
+  await openMenuSection(page, "Treinadores e equipes");
   await button(page, "Salvar dinâmica").click();
   await button(page, "Confirmar salvamento").click();
   await page.getByText("Dinâmica salva em Equipes anteriores.", { exact: true }).waitFor();
   await closeDialog(page, "Salvar dinâmica");
+  await openMenuSection(page, "Pokédex, análises e histórico");
   await button(page, "Equipes anteriores").click();
   const history = page.getByRole("dialog", { name: "Equipes anteriores" });
   await button(history, "Cartão conjunto").click();
