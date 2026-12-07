@@ -11,17 +11,17 @@ import {
 } from "./rules";
 import { createGameCommits } from "./game-commits";
 import { downloadRecovery } from "./recovery-download";
-import { PokemonTeams } from "./PokemonTeams";
+import { PokemonTeams, PokemonHistory } from "./PokemonTeams";
 import { ChallengeRoundInfo, PokemonChallenges } from "./PokemonChallenges";
 import { PokemonDraft } from "./PokemonDraft";
-import { PowerDialog, PowerSettings } from "./PokemonPowers";
+import { ContextPowers, PlayerInventory, PowerDialog, PowerSettings } from "./PokemonPowers";
 import {
   acceptTrade, applyPower, authorizePower, cancelPower, canConfigurePowers, configurePowers,
   confirmPoweredTurn, drawGreatAlternative, openPower, powerUndoReason, proposeTrade, restorePoweredGame,
   selectPower, setTradeSelection, undoPoweredTurn,
 } from "./power-rules";
 import { defaultPowers, items, type Item, type PowerConfig } from "./power-state";
-import { PRESET_KEY, challengeDefaults, readPresets, type ChallengeId, type ChallengePreset, type ChallengeSettings } from "./challenge-config";
+import { PRESET_KEY, challenges, challengeDefaults, readPresets, type ChallengeId, type ChallengePreset, type ChallengeSettings } from "./challenge-config";
 import {
   abandonMirror, canDiscardTurn, manualRoundOptions, selectManualRound, confirmDraftChoice, discardTurn, draftGroups, draftIdentity, draftSize, playableCombinations,
   recipient, recordWheelResult, resolveTurn, roundProtected, sampleDraft, selectDraft,
@@ -36,6 +36,7 @@ import {
 import { pokemonAudio } from "./audio";
 import { createCapture, type CapturePhase } from "./capture";
 import { BallMark, PokemonAppearance } from "./PokemonAppearance";
+import { PokemonMenu } from "./PokemonMenu";
 import { PokemonReveal } from "./PokemonReveal";
 import { TrainerIdentity } from "./TrainerIdentity";
 import { RegionalThemes } from "./RegionalThemes";
@@ -44,6 +45,7 @@ import { editTrainer, readTrainers, renameTrainer, trainerFor, type TrainerProfi
 import type { TrainerView } from "./TrainerWorkspace";
 import "./pokemon.css";
 import "./pokemon-trainers.css";
+import "./pokemon-station.css";
 
 const generationColors = optionColors(generations.length);
 const PokemonTeamAnalysis = lazy(() => import("./PokemonTeamAnalysis"));
@@ -55,6 +57,10 @@ function PokemonWheel(props: {
   options: WheelOption[];
   active: boolean;
   busy: boolean;
+  spinning: boolean;
+  stateText: string;
+  empty: boolean;
+  blocked: boolean;
   reduced: boolean;
   concealed: boolean;
   theme: ThemeId;
@@ -70,14 +76,22 @@ function PokemonWheel(props: {
     const theme = themes[props.theme];
     if ("rim" in theme) return {
       rim: theme.rim, well: theme.well, pin: theme.pin,
-      colors: wheelColors(props.step, props.theme, props.options.map((option) => option.color)),
+      colors: wheelColors(props.theme, props.options.map((option) => option.color)),
     };
   });
-  const state = () => props.selected ? "complete" : props.active ? "ready" : "waiting";
+  const state = () => {
+    if (props.concealed) return "capture";
+    if (props.spinning) return "spinning";
+    if (props.selected) return "complete";
+    if (props.empty) return "empty";
+    if (props.blocked) return "blocked";
+    return props.active ? "ready" : "waiting";
+  };
   return (
-    <section class="pk-wheel-card" data-theme={props.theme} data-state={state()} classList={{ "pk-current": props.active }}>
+    <section class="pk-wheel-card" data-theme={props.theme} data-state={state()} data-step={props.step}>
       <h3>{name()}</h3>
-      <output class="pk-wheel-result">{props.selected || props.disabledText}</output>
+      <span class="pk-wheel-result">{props.selected || props.disabledText}</span>
+      <span class="pk-wheel-status">{props.stateText}</span>
       <div class="pk-wheel-display" classList={{ "pk-wheel-concealed": props.concealed }}>
         <Wheel name={name()} options={props.options} duration={2000} largeLabels selectedId={props.selectedId}
           reduced={props.reduced} still={props.reduced} mystery={false}
@@ -103,8 +117,8 @@ function PokemonSettings(props: {
   setTeamSize: (size: number) => void;
 }) {
   return (
-    <details class="pk-panel pk-settings">
-      <summary>Filtros e configurações</summary>
+    <section class="pk-settings">
+      <h3>Filtros e configurações</h3>
       <fieldset disabled={props.busy} class="pk-settings-body">
         <div class="pk-settings-row">
           <label>Estágio no modo Normal
@@ -160,7 +174,7 @@ function PokemonSettings(props: {
           </div>
         </fieldset>
       </fieldset>
-    </details>
+    </section>
   );
 }
 
@@ -210,6 +224,9 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
   const [recovery, setRecovery] = createSignal(initialError ? saved : null);
   const [game, setGame] = createSignal(initial);
   const [busy, setBusy] = createSignal(false);
+  const [spinning, setSpinning] = createSignal<WheelStep>();
+  let menu!: HTMLDialogElement;
+  let station!: HTMLElement;
   const [notice, setNotice] = createSignal("");
   const [analysisId, setAnalysisId] = createSignal<string>();
   const analyzedPlayer = createMemo(() => game().players.find(({ id }) => id === analysisId()));
@@ -313,7 +330,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
     const opener = powerOpener;
     powerOpener = undefined;
     if (opener?.isConnected && !opener.disabled) opener.focus({ preventScroll: true });
-    else document.getElementById("pk-round-title")?.focus({ preventScroll: true });
+    else (menu.open ? menu.querySelector<HTMLElement>(".pk-menu-back") : document.getElementById("pk-round-title"))?.focus({ preventScroll: true });
   }
   const audio = pokemonAudio({
     settings: () => ({ sound: appearance().sound && props.globalSound, volume: appearance().volume }),
@@ -385,7 +402,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
     });
     if (newResult && animate) queueMicrotask(() => {
       const anchor = revealAnchor;
-      if (!disposed && !dexDialog.open && !analysisDialog.open && !trainerDialog.open && result()?.id === next.round.result && anchor &&
+      if (!disposed && !dexDialog.open && !analysisDialog.open && !trainerDialog.open && !menu.open && result()?.id === next.round.result && anchor &&
           anchor.getBoundingClientRect().bottom > window.innerHeight) {
         anchor.scrollIntoView({ block: "nearest" });
       }
@@ -486,6 +503,8 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
 
   async function run(automatic: boolean) {
     if (locked() || !step()) return;
+    const opener = document.activeElement;
+    const restore = opener instanceof HTMLElement && station.contains(opener);
     audio.unlock();
     setBusy(true);
     setNotice("");
@@ -503,11 +522,15 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
         if (!show) break;
         let completed = false;
         try {
+          setSpinning(current);
           audio.play("start");
           completed = await handle.spin(index);
           if (completed && !disposed && next.round.result) audio.play("stop");
         } finally {
-          if (!disposed) show(completed);
+          if (!disposed) {
+            setSpinning(undefined);
+            show(completed);
+          }
         }
         if (disposed || !completed) break;
         if (localStorageChanged()) {
@@ -522,7 +545,15 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
     } catch {
       setNotice("Não foi possível concluir o giro. Tente novamente.");
     } finally {
-      if (!disposed) setBusy(false);
+      if (!disposed) {
+        setBusy(false);
+        if (restore && !document.querySelector("dialog[open]") && (document.activeElement === opener || document.activeElement === document.body)) {
+          const next = step();
+          const selector = capturing() ? "[data-skip-capture]" : result() ? "[data-confirm]" :
+            pendingChoice() ? "#pk-draft-title" : next ? `[data-step="${next}"] > button` : "#pk-round-title";
+          station.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+        }
+      }
     }
   }
 
@@ -663,16 +694,28 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
     return next ? `Gire a roleta de ${wheelNames[next].toLowerCase()}.` : "Aguardando a próxima etapa.";
   };
 
+  const stationStep = () => spinning() ?? step() ??
+    (mode() === "normal" && round().type ? "result" : round().generation ? "type" : "generation");
+  const wheelStatus = (key: WheelStep) => {
+    if (spinning() === key) return "Girando…";
+    if (selected[key]()) return "Definido";
+    if (key === "result" && empty()) return "Sem candidatos";
+    if (step() === key) return "Pronta";
+    if (!step()) return "Indisponível nesta rodada";
+    return "Aguardando etapa anterior";
+  };
+
   return (
     <main class="pk-page" data-region={regionalTheme()} style={{
       "--pk-region-ink": regionalPalette().ink, "--pk-region-accent": regionalPalette().accent,
       "--pk-region-tint": regionalPalette().tint, "--pk-region-detail": regionalPalette().detail,
     }}>
       <header class="pk-header">
-        <h1 tabindex="-1" ref={(el) => queueMicrotask(() => el.focus())}>Modo Pokémon</h1>
+        <h1 tabindex="-1" ref={(el) => queueMicrotask(() => el.focus())}><BallMark theme="poke" /> Modo Pokémon</h1>
         <div class="pk-actions">
           <button class="secondary-button" aria-haspopup="dialog" onClick={(event) => openDex({}, event.currentTarget)}>Pokédex</button>
-          <button class="secondary-button" disabled={busy()} onClick={props.close}>Voltar às roletas</button>
+          <button class="secondary-button pk-menu-trigger" aria-haspopup="dialog" onClick={() => menu.showModal()}>Menu Pokémon</button>
+          <button class="text-button pk-return" disabled={busy()} onClick={props.close}>Voltar às roletas</button>
         </div>
       </header>
       <Show when={storageError()}>
@@ -684,14 +727,14 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
         </div>
       </Show>
 
-      <PokemonChallenges game={game()} disabled={locked()} presets={presets()} presetsError={presetsError()}
-        save={updatePresets} start={launch} />
-
       <Show when={!done()}>
-        <section class="pk-panel pk-draw" aria-labelledby="pk-round-title">
-          <div class="pk-section-heading">
+        <section ref={station} class="pk-draw" aria-labelledby="pk-round-title" data-review={!!result() || pendingChoice()}>
+          <div class="pk-section-heading pk-round-heading">
             <div>
               <h2 id="pk-round-title" tabindex="-1">Vez de <TrainerIdentity name={actor().name} profile={trainerFor(game(), actor())} /></h2>
+              <p class="pk-round-meta"><strong>{challenges[challenge()?.id ?? "classic"].name}</strong>
+                <Show when={player()}>{(target) => <span>{target().team.length}/{game().teamSize} na equipe</span>}</Show>
+              </p>
               <p class="pk-status" role="status">{busy() ? "Sorteio em andamento…" : stageText()}</p>
             </div>
             <div class="pk-actions">
@@ -701,7 +744,11 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
                     onClick={() => { if (mode() !== value) discard(value); }}>{label}</button>
                 )}</For>
               </div>
-              <button class="primary" disabled={locked() || !step()} onClick={() => void run(true)}>Sortear automaticamente</button>
+              <a class="text-button pk-jump-teams" href="#pk-teams-title" onClick={(event) => {
+                event.preventDefault();
+                document.getElementById("pk-teams-title")?.focus();
+              }}>Ver equipes</a>
+              <button class="primary" hidden={!!result() || pendingChoice() || (mode() === "starter" && !!round().type)} disabled={locked() || !step()} onClick={() => void run(true)}>Sortear automaticamente</button>
               <Show when={challenge() && mode() === "starter" && round().type && candidates().length && !result()}>
                 <button class="primary" disabled={locked()} onClick={() => {
                   audio.unlock();
@@ -722,20 +769,32 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
           <Show when={notice()}><p class="pk-status" role="alert">{notice()}</p></Show>
           <Show when={powerFeedback()}><p class="pk-power-feedback" role="status">{powerFeedback()}</p></Show>
           <Show when={round().powers?.veto}>{(id) => <p class="pk-status">Repel · {byPokemonId.get(id())?.name} vetado nesta rodada.</p>}</Show>
-          <div class="pk-wheels">
+          <ContextPowers game={game()} disabled={animationBusy()} open={beginPower} />
+          <ol class="pk-sequence" aria-label="Etapas do sorteio">
+            <For each={wheelSteps}>{(key, index) => (
+              <li aria-current={!result() && !pendingChoice() && stationStep() === key ? "step" : undefined}>
+                <span class="pk-step-number" aria-hidden="true">{index() + 1}</span>
+                <span><strong>{wheelNames[key]}</strong>
+                  <small>{selected[key]() || (key === "result" && pendingChoice() ? "Draft" : key === "result" && capturing() ? "Captura" : "Pendente")}</small></span>
+              </li>
+            )}</For>
+          </ol>
+          <div class="pk-wheels" data-active-step={stationStep()} hidden={!!result() || pendingChoice()}
+            data-count={mode() === "normal" ? 3 : 2}>
             <For each={wheelSteps}>{(key) => (
               <Show when={key !== "result" || mode() === "normal"}>
                 <PokemonWheel step={key} options={wheelOptions[key]()} active={step() === key}
-                  busy={locked()} selected={selected[key]()} selectedId={selectedId[key]()}
+                  busy={locked()} spinning={spinning() === key} stateText={wheelStatus(key)}
+                  empty={key === "result" && empty()} blocked={!step()} selected={selected[key]()} selectedId={selectedId[key]()}
                   reduced={reduced()} theme={appearance().wheels[key]}
                   concealed={key === "result" && capturing()} tick={() => audio.play("tick")}
                   disabledText={key === "result" && round().type
-                    ? capturing() ? "Capturando…" : `${drawGroups()?.size ?? candidates().length} elegíveis` : "Aguardando sorteio"}
+                    ? `${drawGroups()?.size ?? candidates().length} elegíveis` : ""}
                   register={(handle) => handles[key] = handle} spin={() => void run(false)} />
               </Show>
             )}</For>
           </div>
-          <Show when={mode() === "normal" && candidates().length > 0}>
+          <Show when={!result() && !pendingChoice() && mode() === "normal" && candidates().length > 0}>
             <details class="pk-candidates">
               <summary>Pokémon elegíveis ({candidates().length})</summary>
               <button class="secondary-button" aria-haspopup="dialog"
@@ -788,19 +847,54 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
         </section>
       </Show>
 
-      <RegionalThemes value={regionalTheme()} select={(region) => updateAppearance({ ...appearance(), region })} />
-      <PowerSettings game={game()} disabled={locked()} apply={applyPowerSettings} />
-      <PokemonAppearance value={appearance()} disabled={locked()} globalSound={props.globalSound}
-        storageError={appearanceError()} update={updateAppearance} preview={() => { audio.unlock(); audio.play("reveal"); }} />
-      <PokemonSettings filters={game().filters} busy={editLocked()} teamSize={game().teamSize} maximumTeamSize={teamLimit()}
-        minimumTeamSize={Math.max(1, ...game().players.map(({ team }) => team.length))}
-        setTeamSize={(size) => changeTeams(game().players, size)} setFilters={changeFilters} />
+      <PokemonMenu ref={(el) => menu = el} sections={{
+        challenge: <PokemonChallenges game={game()} disabled={locked()} presets={presets()} presetsError={presetsError()}
+          save={updatePresets} start={(...args) => {
+            if (!launch(...args)) return false;
+            menu.close();
+            return true;
+          }} />,
+        filters: <><PokemonSettings filters={game().filters} busy={editLocked()} teamSize={game().teamSize} maximumTeamSize={teamLimit()}
+          minimumTeamSize={Math.max(1, ...game().players.map(({ team }) => team.length))}
+          setTeamSize={(size) => changeTeams(game().players, size)} setFilters={changeFilters} />
+          <Show when={notice()}><p class="pk-status" role="status">{notice()}</p></Show></>,
+        appearance: <PokemonAppearance value={appearance()} disabled={locked()} globalSound={props.globalSound}
+          storageError={appearanceError()} update={updateAppearance} preview={() => { audio.unlock(); audio.play("reveal"); }} />,
+        regions: <RegionalThemes value={regionalTheme()} select={(region) => updateAppearance({ ...appearance(), region })} />,
+        players: <section class="pk-menu-actions">
+          <h3>Treinadores e equipes</h3>
+          <For each={game().players}>{(target) =>
+            <button class="secondary-button" aria-haspopup="dialog" disabled={locked()}
+              onClick={(event) => openTrainer({ kind: "edit", player: target }, event.currentTarget)}>Editar perfil de {target.name}</button>
+          }</For>
+          <button class="secondary-button" aria-haspopup="dialog" onClick={(event) => openTrainer({ kind: "joint" }, event.currentTarget)}>Cartão da dinâmica</button>
+          <button class="secondary-button" aria-haspopup="dialog" onClick={(event) => openTrainer({ kind: "save" }, event.currentTarget)}>Salvar dinâmica</button>
+        </section>,
+        powers: <section>
+          <PowerSettings game={game()} disabled={locked()} apply={applyPowerSettings} />
+          <Show when={game().powers?.config.enabled}>
+            <h3>Inventários</h3>
+            <For each={game().players}>{(target) => <PlayerInventory game={game()} player={target} disabled={animationBusy()}
+              open={(item, opener) => beginPower(target.id, item, opener)} />}</For>
+          </Show>
+        </section>,
+        library: <section class="pk-menu-actions">
+          <h3>Pokédex, análises e histórico</h3>
+          <button class="secondary-button" aria-haspopup="dialog" onClick={(event) => openDex({}, event.currentTarget)}>Abrir Pokédex</button>
+          <For each={game().players}>{(target) =>
+            <button class="secondary-button" aria-haspopup="dialog"
+              onClick={(event) => openAnalysis(target, event.currentTarget)}>Abrir análise de {target.name}</button>
+          }</For>
+          <button class="secondary-button" aria-haspopup="dialog" onClick={(event) => openTrainer({ kind: "history" }, event.currentTarget)}>Equipes anteriores</button>
+          <PokemonHistory game={game()} />
+        </section>,
+      }} />
 
       <PokemonTeams game={game()} busy={locked()} rosterLocked={rosterLocked()}
         membersLocked={editLocked() || !!challenge()?.settings.forced}
         undoDisabled={(!!challenge() && (!!result() || !!draft() || protectedRound())) || !!powerUndoReason(game())}
         resetDisabled={locked()} openDex={openDexEntry}
-        openPower={beginPower} animationBusy={animationBusy()} analyze={openAnalysis} openTrainer={openTrainer} add={() => {
+        analyze={openAnalysis} openTrainer={openTrainer} add={() => {
         const labels = new Set(game().players.map(({ name }) => name));
         let number = game().players.length + 1;
         while (labels.has(`Jogador ${number}`)) number++;

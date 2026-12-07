@@ -47,3 +47,11 @@ Apresentação reduz a interface à roda, controles de giro, som e rodada, com s
 A navegação principal separa quatro tarefas: uma roleta, roletas simultâneas, roleta com pesos e gerar equipes. Cada tarefa reutiliza as listas existentes e mostra apenas seus próprios controles. Pesos e porcentagens ficam exclusivos do modo ponderado. Equipes oferecem resultado direto ou um giro por participante, com progresso e interrupção após o giro atual.
 
 Ações de importar/exportar JSON/CSV e o catálogo de modelos foram removidos. Cópia de texto continua disponível. A engrenagem representa configurações; a paleta abre exclusivamente a personalização da apresentação. Os dois painéis compartilham comportamento de fechamento por Escape, clique fora e reposicionamento em telas pequenas.
+
+## Estação Pokémon
+
+A estação usa uma superfície azul-noite (`#162138`) com o compartimento ativo em azul-ardósia (`#202B46`). O âmbar (`#FFD67F`) marca a ação principal e a etapa disponível. As cores das Pokébolas dão identidade às rodas. A seleção de região colore o entorno, o foco em superfícies claras e os cartões, com a estação mantendo sua leitura.
+
+A escala usa a fonte local do aplicativo, peso alto para treinador e resultados, metadados de 13 px e controles de pelo menos 44 px. Os tokens do modo ficam em `pokemon-station.css`. A estação usa raio de 16 px e controles de 8 px. A sombra marca a profundidade do painel lateral. Os cartões de equipe usam borda e a cor do perfil. O painel abre em 170 ms e respeita a preferência de movimento reduzido.
+
+Desktop usa três rodas no Normal e duas no Inicial. Até 800 px, um indicador de sequência acompanha uma roda por vez. O painel lateral passa a ocupar toda a largura até 560 px. Captura e Draft usam a área das rodas e mantêm os resultados das etapas à vista.

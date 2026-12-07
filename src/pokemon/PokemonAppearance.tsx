@@ -17,8 +17,8 @@ export function PokemonAppearance(props: {
   preview: () => void;
 }) {
   return (
-    <details class="pk-panel pk-appearance">
-      <summary>Aparência e experiência</summary>
+    <section class="pk-appearance">
+      <h3>Aparência e experiência</h3>
       <fieldset class="pk-settings-body" disabled={props.disabled}>
         <div class="pk-theme-settings">
           <For each={wheelSteps}>{(step) => (
@@ -67,6 +67,6 @@ export function PokemonAppearance(props: {
           <p class="pk-status" role="alert">O navegador não conseguiu salvar as preferências de aparência.</p>
         </Show>
       </fieldset>
-    </details>
+    </section>
   );
 }

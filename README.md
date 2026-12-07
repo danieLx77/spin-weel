@@ -31,13 +31,25 @@ Equipes consideram todas as opções ativas, inclusive as já sorteadas na rodad
 
 ## Modo Pokémon
 
-Abra **Modo Pokémon** na barra lateral. A dinâmica começa com dois jogadores, seis vagas por equipe e um inicial para o primeiro sorteio de cada jogador. Edite os nomes nos cartões das equipes, adicione jogadores e ajuste o tamanho em **Filtros e configurações**.
+Abra **Modo Pokémon** na barra lateral. A dinâmica começa com dois jogadores, seis vagas por equipe e um inicial para o primeiro sorteio de cada jogador. Edite os nomes nos cartões, adicione jogadores e ajuste o tamanho em **Menu Pokémon → Filtros e configurações**.
 
 - **Inicial** sorteia a geração e um dos tipos Planta, Fogo e Água habilitados. O resultado é o primeiro estágio do trio tradicional daquela geração.
 - **Normal** sorteia a geração e o tipo, carrega os candidatos compatíveis e gira a terceira roleta. Um Pokémon de dois tipos entra uma vez se qualquer um dos tipos corresponder. Cada candidato da terceira roleta tem a mesma chance.
 - Gire cada roleta separadamente ou use **Sortear automaticamente** para animar as etapas em sequência. Abra **Usar geração e tipo de outra roleta** para escolher a combinação nos seletores. Quando a combinação estiver vazia, reinicie a rodada ou ajuste os filtros para atualizar os candidatos.
 - Use **Adicionar à equipe** para confirmar e passar ao próximo jogador com vagas. Cada jogador pode remover membros, limpar sua equipe e compartilhar os resultados via **Copiar equipes**. Também é possível desfazer a última confirmação, consultar o histórico e reiniciar a dinâmica.
-- As equipes, o histórico, os filtros e as etapas já concluídas ficam salvos neste navegador. Recarregar durante um giro preserva a última etapa concluída.
+- As equipes, o histórico e os filtros ficam salvos neste navegador. O sorteio é gravado antes da animação, então recarregar durante o giro mantém o resultado da etapa.
+
+
+A **estação de sorteio** reúne treinador da vez, desafio, progresso e rodas. No desktop, o modo Normal mostra as três rodas juntas. Em telas de até 800 px, aparece a roda da etapa atual e uma sequência mostra geração, tipo e Pokémon. Captura, resultado e Draft ocupam o espaço da estação. As equipes ficam logo abaixo, com sprites que abrem a Pokédex. Use **Gerenciar equipe** para remover membros ou limpar a composição.
+
+| No Menu Pokémon | Onde ir |
+| --- | --- |
+| Dinâmica | Modos de desafio, filtros e tamanho das equipes |
+| Experiência | Temas das rodas, som, captura e temas regionais |
+| Jogadores | Perfis, cartão conjunto, salvamento, inventários e configuração de itens |
+| Biblioteca | Pokédex, análises, confirmações, consumos e equipes anteriores |
+
+Quando um item pode ser utilizado, seu atalho aparece na estação. O inventário indica quantidade e motivos de bloqueio. O menu lateral vira uma janela de tela cheia no celular. **Escape** fecha a janela atual e devolve o foco ao controle que a abriu. As etapas e os controles também identificam o estado por texto e respeitam a preferência de movimento reduzido.
 
 As gerações e os tipos ativos definem as duas primeiras roletas. Por padrão, a terceira usa apenas formas padrão. O modo Normal permite controlar lendários, míticos, Ultra Beasts, Paradoxos, formas regionais, outras formas e estágio evolutivo. Espécies de estágio único contam como primeiro e último estágio. O filtro de linha evolutiva bloqueia a família na equipe atual. Os bloqueios de repetição usam o número da Pokédex e abrangem todas as formas da mesma espécie. O modo Inicial usa apenas o trio da geração e também aplica as restrições de repetição e família.
 
@@ -45,7 +57,7 @@ Em **Filtros e configurações**, a opção **Retirar tipos já sorteados na equ
 
 ### Modos de desafio
 
-Abra **Modo de desafio**, escolha um cartão e confira o resumo de jogadores, vagas e filtros. **Iniciar** aplica a configuração. Se houver progresso, confirme a troca para começar novas equipes e histórico, mantendo os jogadores, filtros, aparência e presets.
+Em **Menu Pokémon → Modos de desafio**, escolha um cartão e confira o resumo de jogadores, vagas e filtros. **Iniciar** aplica a configuração. Se houver progresso, confirme a troca para começar novas equipes e histórico, mantendo os jogadores, filtros, aparência e presets.
 
 | Modo | Como funciona |
 | --- | --- |
@@ -71,7 +83,7 @@ Os dados dos desafios são uma extensão do progresso `volta:pokemon:v1`. As par
 
 ### Itens e poderes especiais
 
-O sistema começa desativado. Abra **Itens e poderes especiais**, ative os itens que deseja usar e aplique a configuração. Cada jogador recebe as mesmas quantidades iniciais e gasta apenas do próprio inventário. Cada quantidade aceita de zero a dez. Alterar a configuração depois de começar uma partida exige confirmar o reinício das equipes, do histórico e dos inventários. Os presets personalizados também podem guardar a configuração dos itens. Presets antigos e partidas anteriores abrem com os poderes desativados.
+O sistema começa desativado. Em **Menu Pokémon → Itens e poderes especiais**, ative os itens que deseja usar e aplique a configuração. Cada jogador recebe as mesmas quantidades iniciais e gasta apenas do próprio inventário. Cada quantidade aceita de zero a dez. Alterar a configuração depois de começar uma partida exige confirmar o reinício das equipes, do histórico e dos inventários. Os presets personalizados também podem guardar a configuração dos itens. Presets antigos e partidas anteriores abrem com os poderes desativados.
 
 | Item | Usos padrão | Quando e como usar |
 | --- | ---: | --- |
@@ -90,7 +102,7 @@ O registro `volta:pokemon:v1` guarda configuração, operação pendente, vetos,
 
 ### Aparência, captura e som
 
-Em **Aparência e experiência**, escolha individualmente o tema de cada roleta. O padrão é Poké Ball na geração, Great Ball (Super Ball) no tipo e Ultra Ball no Pokémon. A opção **Tradicional** recupera a aparência original da roda. O tema altera a moldura, o ponteiro e o botão central. A roleta de tipos sempre mantém as cores do catálogo. O botão central e os botões externos giram a etapa disponível e podem ser acionados pelo teclado.
+Em **Aparência e experiência**, escolha individualmente o tema de cada roleta. O padrão é Poké Ball na geração, Great Ball (Super Ball) no tipo e Ultra Ball no Pokémon. A opção **Tradicional** recupera a aparência original da roda. Os temas alteram também os setores. A Super Ball usa azul-marinho `#16366B`, azul `#28569B`, vermelho `#C93649`, branco frio `#EAF1FB` e contorno `#10294F`. O tema Tradicional mantém as cores semânticas na roleta de tipos. Etiquetas e Pokédex usam as cores do catálogo em todos os temas. O botão central e os botões externos giram a etapa disponível e podem ser acionados pelo teclado.
 
 No modo Normal, a captura começa após a roleta de Pokémon. No modo Inicial, começa assim que a geração e o tipo definem o inicial, inclusive quando informados manualmente. A captura completa dura 3,4 s, a rápida dura 1,45 s e a opção desativada revela de imediato. **Pular animação** revela o mesmo Pokémon. Com a preferência de movimento reduzido do sistema, as roletas mostram o setor de destino ao fim da etapa e a captura é imediata. O cartão mostra o Pokémon, seus tipos, o jogador e a posição na equipe. Só **Adicionar à equipe** confirma o sorteio e passa a vez. Reabrir o modo ou recarregar durante a captura exibe o resultado já salvo para confirmação.
 
@@ -100,7 +112,7 @@ As ilustrações geométricas das bolas e as animações são implementadas em C
 
 ### Pokédex
 
-Abra **Pokédex** no cabeçalho do modo Pokémon. Use **Ver na Pokédex** na revelação, **Pokédex** nas equipes ou **Ver candidatos na Pokédex** na lista de Pokémon elegíveis. Fechar a janela ou pressionar **Escape** devolve o foco ao controle que abriu a consulta. A dinâmica continua em memória e o Pokémon pendente fica disponível para confirmação.
+Abra **Pokédex** no cabeçalho do modo Pokémon. Use **Ver na Pokédex** na revelação, o sprite de um Pokémon confirmado nas equipes ou **Ver candidatos na Pokédex** na lista de Pokémon elegíveis. Fechar a janela ou pressionar **Escape** devolve o foco ao controle que abriu a consulta. A dinâmica continua em memória e o Pokémon pendente fica disponível para confirmação.
 
 A consulta mostra até 24 cartões por página. Pesquise por nome, número nacional (com ou sem `#` e zeros à esquerda) ou ID da forma, como `vulpix-alola`. Combine geração de introdução da forma, tipo, categoria, estágio evolutivo e forma. Ordene por número, nome ou BST. A lista de candidatos consulta apenas os elegíveis da rodada que abriu a janela. Os filtros de consulta são independentes dos filtros de sorteio.
 
@@ -211,7 +223,7 @@ A pasta `dist` pode ser hospedada em qualquer servidor estático com HTTPS. O bu
 
 - **Editar treinador** permite trocar nome, emblema, cor e região favorita durante uma dinâmica. Os perfis ficam no progresso `volta:pokemon:v1`, com ID próprio e uma referência por jogador. Os jogadores existentes mantêm seus IDs, nomes e equipes e começam com emblema neutro. É possível associar a uma vaga um perfil salvo que ainda não esteja em uso na dinâmica. A região favorita só personaliza a apresentação.
 - A biblioteca contém 20 emblemas originais em pixel art e um neutro. Kanto: Red e Leaf. Johto: Ethan e Lyra. Hoenn: Brendan e May. Sinnoh: Lucas e Dawn. Unova: Hilbert, Hilda, Nate e Rosa. Kalos: Calem e Serena. Alola: Elio e Selene. Galar: Victor e Gloria. Paldea: Florian e Juliana. A associação dos nomes e jogos vem da [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Player_character). Os emblemas geométricos acompanham a [licença do projeto](LICENSE). Os nomes identificam as referências aos jogos. A biblioteca usa símbolos geométricos próprios em vez de retratos ou sprites oficiais de protagonistas.
-- **Tema regional** oferece as nove regiões e o padrão Volta. A seleção é imediata, fica em `volta:pokemon:appearance:v1` e preserva as opções individuais de Poké Ball, Great Ball, Ultra Ball e Tradicional, assim como as cores dos tipos.
+- **Temas regionais** oferece as nove regiões e o padrão Volta. A seleção é imediata, fica em `volta:pokemon:appearance:v1` e preserva as opções individuais de Poké Ball, Great Ball, Ultra Ball e Tradicional, assim como as cores dos tipos.
 - **Cartão de treinador** e **Cartão da dinâmica** oferecem os modelos **Clássico**, **Moderno** e **Regional**, com prévia do próprio PNG a 2×. Cada página apresenta até seis vagas por treinador, e o cartão conjunto agrupa até dois treinadores lado a lado. Para equipes maiores, navegue e baixe as páginas separadamente. As vagas abertas aparecem no cartão. Os nomes completos também aparecem na lista acessível abaixo da imagem, com acesso à Pokédex.
 - **Salvar dinâmica** cria um registro explícito, inclusive para equipes incompletas. **Equipes anteriores** permite consultar equipes, baixar os cartões novamente, copiar o resumo em texto e excluir registros. O histórico separado guarda até 50 registros e cerca de 512 mil caracteres de dados estruturados em `volta:pokemon:trainer-history:v1` e preserva os dados no momento do salvamento. PNGs não ocupam espaço no armazenamento local. O limite exige liberar espaço manualmente.
 - O painel de perfis, cartões e histórico carrega sob demanda. Depois de abri-lo com conexão e preparar o cache da PWA, as três funções ficam disponíveis offline. Emblemas regionais são locais. Os sprites dos Pokémon reaproveitam a fonte indicada na seção da Pokédex. A renderização usa Canvas com imagens autorizadas por CORS, e uma forma geométrica local ocupa o espaço de cada sprite indisponível, inclusive offline. A Pokédex usa seu próprio cache.

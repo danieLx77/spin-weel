@@ -29,7 +29,7 @@ export function PokemonReveal(props: {
           </div>
           <div class="pk-reveal-controls">
             <h3>Capturando Pokémon…</h3>
-            <button class="secondary-button" onClick={props.skip}>Pular animação</button>
+            <button data-skip-capture class="secondary-button" onClick={props.skip}>Pular animação</button>
           </div>
         </div>
       }>
