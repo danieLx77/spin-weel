@@ -120,13 +120,16 @@ test("perfis, catálogo de emblemas, nove temas e reutilização preservam parti
   assert.equal(after.trainers[0].avatar, "leaf");
   assert.equal(after.trainers[0].color, "pine");
   assert.equal(after.trainers[0].region, "hoenn");
+  const wheelThemes = () => page.locator(".pk-wheel-card").evaluateAll((nodes) => nodes.map((node) => node.dataset.theme));
+  assert.deepEqual(await wheelThemes(), ["poke", "great"]);
+  await button(page, "Normal").click();
+  assert.deepEqual(await wheelThemes(), ["poke", "great", "ultra"]);
   const region = page.locator(".pk-regional-themes");
   await region.locator("summary").click();
   for (const theme of ["Kanto", "Johto", "Hoenn", "Sinnoh", "Unova", "Kalos", "Alola", "Galar", "Paldea"]) {
     await region.getByRole("radio", { name: theme, exact: true }).check();
     assert.equal(await page.locator(".pk-page").getAttribute("data-region"), theme.toLowerCase());
-    assert.deepEqual(await page.locator(".pk-wheel-card").evaluateAll((nodes) => nodes.map((node) => node.dataset.theme)),
-      ["poke", "great", "ultra"]);
+    assert.deepEqual(await wheelThemes(), ["poke", "great", "ultra"]);
   }
   if (pictures) await region.screenshot({ path: join(pictures, "m6-temas.png") });
   await page.reload();

@@ -26,9 +26,10 @@ const closeDialog = async (page, title) => {
 };
 
 async function open(t, pokemon = true) {
-  const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 1000 } });
+  const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1280, height: 1000 } });
+  const page = await context.newPage();
   await recordBrowserEvidence(t, page);
-  t.after(() => page.context().close());
+  t.after(() => context.close());
   page.setDefaultTimeout(10000);
   await page.goto(pokemon ? `${url}#pokemon` : url);
   return page;
@@ -61,7 +62,7 @@ test("PWA aquecida opera Draft, item, confirmação, desfazer, Pokédex, anális
   await settings.getByRole("checkbox", { name: "Ativar itens especiais" }).check();
   await button(settings, "Aplicar configuração de itens").click();
   const config = page.locator(".pk-challenge-config");
-  await config.locator("summary").click();
+  await config.locator("summary").first().click();
   await config.getByRole("radio", { name: "Draft", exact: true }).check();
   await button(page, "Iniciar Draft").click();
   await button(page, "Normal").click();
@@ -162,7 +163,7 @@ test("roletas tradicionais preservam pesos, opções Unicode duplicadas e histó
     ] }));
   });
   await page.reload();
-  const spin = page.getByRole("button", { name: /^Girar roleta/ });
+  const spin = page.locator(".spin-controls .spin-button");
   await spin.click();
   let result = page.locator(".result-modal");
   await result.waitFor();
