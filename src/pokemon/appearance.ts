@@ -1,3 +1,5 @@
+import { isRegion, type RegionalTheme } from "./regions.ts";
+
 export const APPEARANCE_KEY = "volta:pokemon:appearance:v1";
 
 export const wheelNames = { generation: "Geração", type: "Tipo", result: "Pokémon" } as const;
@@ -29,6 +31,7 @@ export type Appearance = {
   capture: CaptureSpeed;
   sound: boolean;
   volume: number;
+  region?: RegionalTheme;
 };
 
 export function defaultAppearance(): Appearance {
@@ -46,6 +49,7 @@ export function readAppearance(raw: string | null): Appearance {
     if (stored?.capture === "full" || stored?.capture === "quick" || stored?.capture === "off") {
       defaults.capture = stored.capture;
     }
+    if (isRegion(stored?.region)) defaults.region = stored.region;
     if (typeof stored?.sound === "boolean") defaults.sound = stored.sound;
     if (typeof stored?.volume === "number" && Number.isFinite(stored.volume)) {
       defaults.volume = Math.min(1, Math.max(0, stored.volume));

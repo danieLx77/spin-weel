@@ -6,6 +6,8 @@ import {
 import type { PowerState, RoundPowers } from "./power-state.ts";
 import type { ChallengeHistory, ChallengeProgress } from "./challenge-state.ts";
 
+import type { TrainerProfile } from "./trainers.ts";
+
 export const STORAGE_KEY = "volta:pokemon:v1";
 export const MAX_TEAM_SIZE = 30;
 
@@ -39,7 +41,7 @@ export type Round = {
   powers?: RoundPowers;
 };
 export type TeamMember = { drawId: string; pokemonId: string; drawnType?: PokemonType };
-export type Player = { id: string; name: string; team: TeamMember[] };
+export type Player = { id: string; name: string; team: TeamMember[]; trainerId?: string };
 export type HistoryEntry = TeamMember & {
   playerId: string;
   playerName: string;
@@ -57,6 +59,7 @@ export type Game = {
   history: HistoryEntry[];
   challenge?: ChallengeProgress;
   powers?: PowerState;
+  trainers?: TrainerProfile[];
 };
 
 export const newRound = (mode: Round["mode"] = null): Round => ({

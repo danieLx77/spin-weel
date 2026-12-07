@@ -17,13 +17,19 @@ function measure(members: Member[], value: (member: Member) => number) {
   };
 }
 
-export function analyzeTeam(team: Player["team"]) {
+export function summarizeRoster(team: Player["team"]) {
   const members: Member[] = team.map(({ drawId, pokemonId }) => {
     // Team members are validated by the Pokémon state reader, including their forms.
     const pokemon = byPokemonId.get(pokemonId)!;
     const stats = getBaseStats.get(pokemonId)!;
     return { drawId, pokemon, stats, bst: bst(stats) };
   });
+  return { members, bst: measure(members, (member) => member.bst) };
+}
+
+export function analyzeTeam(team: Player["team"]) {
+  const roster = summarizeRoster(team);
+  const { members } = roster;
   const size = members.length;
   const stats = statNames.map((name, index) => ({
     name, ...measure(members, (member) => member.stats[index]),
@@ -59,7 +65,7 @@ export function analyzeTeam(team: Player["team"]) {
     return { defending, matching };
   });
   return {
-    members, size, stats, bst: measure(members, (member) => member.bst), distribution, generationDistribution, defense, coverage,
+    ...roster, size, stats, distribution, generationDistribution, defense, coverage,
     typeCount: distribution.filter(({ count }) => count > 0).length,
     generationCount: generationDistribution.filter(({ count }) => count > 0).length,
     sharedWeaknesses: defense.filter(({ weak }) => weak > 1).sort((left, right) => right.weak - left.weak),
