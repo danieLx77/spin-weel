@@ -63,7 +63,10 @@ test("PWA aquecida opera Draft, item, confirmação, desfazer, Pokédex, anális
   await button(settings, "Aplicar configuração de itens").click();
   const config = page.locator(".pk-challenge-config");
   await config.locator("summary").first().click();
-  await config.getByRole("radio", { name: "Draft", exact: true }).check();
+  const selectDraft = config.getByRole("radio", { name: "Draft", exact: true });
+  await selectDraft.focus();
+  await selectDraft.press("Space");
+  assert.ok(await selectDraft.isChecked());
   await button(page, "Iniciar Draft").click();
   await button(page, "Normal").click();
   await button(page, "Pokédex").click();
