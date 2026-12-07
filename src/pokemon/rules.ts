@@ -174,11 +174,16 @@ export function resolveRound(game: Game): Game {
   return { ...game, round: { ...round, result } };
 }
 
+export function availableDrawId(game: Game, drawId: string) {
+  return !!drawId.trim() && !game.history.some((entry) => entry.drawId === drawId) &&
+    !game.players.some(({ team }) => team.some((member) => member.drawId === drawId));
+}
+
 export function confirmResult(game: Game, drawId: string, date: string): Game {
   const player = currentPlayer(game);
   const pokemonId = game.round.result;
   const drawnType = game.round.type;
-  if (!pokemonId || !drawnType || player.team.length >= game.teamSize ||
+  if (!pokemonId || !drawnType || player.team.length >= game.teamSize || !availableDrawId(game, drawId) ||
       !eligiblePokemon(game).some((p) => p.id === pokemonId)) return game;
   const member = { drawId, pokemonId, drawnType };
   const players = game.players.map((p) => p.id === player.id
@@ -193,12 +198,25 @@ export function confirmResult(game: Game, drawId: string, date: string): Game {
   };
 }
 
+export function undoMatchesLastDraw(game: Game) {
+  const last = game.history.at(-1);
+  if (!last) return true;
+  const owners = game.players.flatMap((player) => player.team
+    .filter((member) => member.drawId === last.drawId)
+    .map((member) => ({ player, member })));
+  return game.history.findIndex(({ drawId }) => drawId === last.drawId) === game.history.length - 1 &&
+    (owners.length === 0 || (owners.length === 1 && owners[0].player.id === last.playerId &&
+      owners[0].member.pokemonId === last.pokemonId));
+}
+
 export function undoResult(game: Game): Game {
   const last = game.history.at(-1);
-  if (!last) return game;
-  const players = game.players.map((p) => p.id === last.playerId
-    ? { ...p, team: p.team.filter(({ drawId }) => drawId !== last.drawId) }
-    : p);
+  if (!last || !undoMatchesLastDraw(game)) return game;
+  const players = game.players.map((p) => {
+    if (p.id !== last.playerId) return p;
+    const index = p.team.findIndex(({ drawId }) => drawId === last.drawId);
+    return index < 0 ? p : { ...p, team: [...p.team.slice(0, index), ...p.team.slice(index + 1)] };
+  });
   const player = players.find(({ id }) => id === last.playerId);
   return {
     ...game,
@@ -228,27 +246,54 @@ function validClassicRound(game: Game) {
     (game.round.result === null || eligiblePokemon(game).some((p) => p.id === game.round.result));
 }
 
+function validDrawReferences(game: Game) {
+  const draws = new Map(game.history.map((entry) => [entry.drawId, entry]));
+  const owners = new Map(game.history.map(({ drawId, playerId }) => [drawId, playerId]));
+  const uses = game.powers?.uses;
+  if (Array.isArray(uses)) {
+    for (const use of uses) {
+      if (use?.item === "cable" && use.trade) {
+        owners.set(use.trade.offer, use.beneficiary);
+        owners.set(use.trade.request, use.owner);
+      }
+    }
+  }
+  const seen = new Set<string>();
+  return draws.size === game.history.length && game.players.every(({ id, team }) => team.every((member) => {
+    if (seen.has(member.drawId)) return false;
+    seen.add(member.drawId);
+    const entry = draws.get(member.drawId);
+    return !entry || (entry.pokemonId === member.pokemonId && owners.get(member.drawId) === id &&
+      (entry.drawnType === undefined || member.drawnType === undefined || entry.drawnType === member.drawnType));
+  }));
+}
+
+export function validFilters(value: unknown): value is Filters {
+  const filters = value as Filters | null;
+  return !!filters && filterControls.every(([key]) => typeof filters[key] === "boolean") &&
+    Array.isArray(filters.generations) && new Set(filters.generations).size === filters.generations.length &&
+    filters.generations.every((id) => generations.some((generation) => generation.id === id)) &&
+    Array.isArray(filters.types) && new Set(filters.types).size === filters.types.length &&
+    filters.types.every((type) => allTypes.includes(type)) && ["all", "first", "last"].includes(filters.stage);
+}
+
 export function restoreGame(raw: string | null, validRound = validClassicRound): Game {
   if (raw === null) return newGame();
   const game = JSON.parse(raw) as Game;
   if (game?.filters && game.filters.uniqueDrawnType === undefined) game.filters.uniqueDrawnType = false;
-  const validMember = (m: TeamMember) => typeof m.drawId === "string" && byPokemonId.has(m.pokemonId) &&
+  const validMember = (m: TeamMember) => !!m && typeof m.drawId === "string" && !!m.drawId.trim() && byPokemonId.has(m.pokemonId) &&
     (m.drawnType === undefined || allTypes.includes(m.drawnType));
   if (game?.version !== 1 || !Array.isArray(game.players) || game.players.length < 2 ||
-      !game.players.every((p) => typeof p.id === "string" && typeof p.name === "string" &&
+      !game.players.every((p) => p && typeof p.id === "string" && !!p.id.trim() && typeof p.name === "string" &&
         Array.isArray(p.team) && p.team.every(validMember)) ||
       new Set(game.players.map(({ id }) => id)).size !== game.players.length ||
       !game.players.some(({ id }) => id === game.currentId) ||
       !Number.isInteger(game.teamSize) || game.teamSize < 1 || game.teamSize > MAX_TEAM_SIZE ||
       game.players.some(({ team }) => team.length > game.teamSize) ||
       !Array.isArray(game.history) || !game.history.every((entry) => validMember(entry) &&
-        typeof entry.playerId === "string" && typeof entry.playerName === "string" &&
-        Number.isFinite(Date.parse(entry.date))) ||
-      !game.filters || !filterControls.every(([key]) => typeof game.filters[key] === "boolean") ||
-      !Array.isArray(game.filters.generations) || !game.filters.generations.every(
-        (id) => generations.some((generation) => generation.id === id)) ||
-      !Array.isArray(game.filters.types) || !game.filters.types.every((type) => allTypes.includes(type)) ||
-      !["all", "first", "last"].includes(game.filters.stage) ||
+        typeof entry.playerId === "string" && !!entry.playerId.trim() && typeof entry.playerName === "string" &&
+        typeof entry.date === "string" && Number.isFinite(Date.parse(entry.date))) || !validDrawReferences(game) ||
+      !validFilters(game.filters) ||
       !game.round || ![null, "starter", "normal"].includes(game.round.mode) ||
       !validRound(game)) {
     throw new Error("O progresso do Modo Pokémon não pôde ser lido.");

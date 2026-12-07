@@ -1,7 +1,7 @@
 import { allTypes, byPokemonId, pokedex, type Pokemon, type PokemonType } from "./catalog.ts";
 import { randomIndex } from "../logic.mjs";
 import {
-  availableTypes, complete, confirmResult, currentPlayer, drawMode, eligiblePokemon, newRound, nextPlayerId,
+  availableDrawId, availableTypes, complete, confirmResult, currentPlayer, drawMode, eligiblePokemon, newRound, nextPlayerId,
   resolveRound, restoreGame, undoResult, updateTeams, type DrawMode, type Game, type Player, type Round,
 } from "./rules.ts";
 import { isChallengeId, isChallengeSettings, type ChallengeId, type ChallengeSettings } from "./challenge-config.ts";
@@ -273,6 +273,30 @@ export function canDiscardTurn(game: Game) {
       (!game.round.type || type === game.round.type));
 }
 
+export function manualRoundOptions(game: Game) {
+  const { round, challenge } = game;
+  const view = turnOptions(game);
+  if (complete(game) || challenge?.mirror || round.draft || game.powers?.operation) return { generation: false, type: false };
+  const protectedStep = roundProtected(game);
+  return {
+    generation: !view.fixedGeneration && !protectedStep && !(round.powers && round.generation),
+    type: !!round.generation && !view.fixedType && !(round.powers && round.type) &&
+      (!protectedStep || (!round.type && !round.result)),
+  };
+}
+
+export function selectManualRound(game: Game, step: "generation" | "type", value: number | string | null): Game {
+  if (!manualRoundOptions(game)[step] || (value === null && game.challenge?.settings.forced)) return game;
+  const view = turnOptions(game);
+  if (step === "generation") {
+    if (value !== null && (typeof value !== "number" || !view.generations.includes(value))) return game;
+    return resolveTurn({ ...game, round: { ...newRound(game.round.mode), generation: value === null ? null : Number(value) } });
+  }
+  const type = value === null ? null : view.types.find((entry) => entry === value);
+  if (type === undefined) return game;
+  return resolveTurn({ ...game, round: { ...game.round, type, result: null } });
+}
+
 export function discardTurn(game: Game, mode = game.round.mode): Game {
   if (!canDiscardTurn(game)) return game;
   const challenge = game.challenge;
@@ -293,7 +317,7 @@ export function confirmTurn(game: Game, drawId: string, date: string): Game {
   if (!state) return confirmResult(game, drawId, date);
   const player = recipient(game);
   const { generation, type, result, draft } = game.round;
-  if (!player || !generation || !type || !result || player.team.length >= game.teamSize ||
+  if (!player || !generation || !type || !result || player.team.length >= game.teamSize || !availableDrawId(game, drawId) ||
       !turnOptions(game).candidates.some(({ id }) => id === result) ||
       (draftSize(game) > 0 && (!game.round.powers?.master && (!draft?.includes(result) || game.round.choice !== result)))) return game;
   const member = { drawId, pokemonId: result, drawnType: type };
@@ -328,6 +352,7 @@ export function undoTurn(game: Game): Game {
   const last = game.history.at(-1);
   if (!last?.challenge || game.round.result || game.round.draft || roundProtected(game)) return game;
   const next = undoResult(game);
+  if (next === game) return game;
   const { before, actorId } = last.challenge;
   if (!next.players.some(({ id }) => id === actorId) || !next.players.some(({ id }) => id === last.playerId)) return next;
   const historical = {
@@ -448,6 +473,10 @@ function validHistoricalRound(round: Round | undefined) {
       round.choice === round.result && round.draft.every((id) => byPokemonId.has(id))));
 }
 
+function validAssignments(map: unknown, valid: (value: unknown) => boolean) {
+  return !!map && typeof map === "object" && !Array.isArray(map) && Object.values(map).every(valid);
+}
+
 export function restoreChallengeGame(raw: string | null): Game {
   return restoreGame(raw, (game) => {
     const { round, challenge } = game;
@@ -455,8 +484,12 @@ export function restoreChallengeGame(raw: string | null): Game {
       (round.generation === null || game.filters.generations.includes(round.generation)) &&
       (round.type === null || !!round.generation && availableTypes(game).includes(round.type)) &&
       (round.result === null || eligiblePokemon(game).some((p) => p.id === round.result));
-    if (!isChallengeId(challenge.id) || !isChallengeSettings(challenge.settings) ||
-        !challenge.types || !challenge.generations ||
+    const challengeId: unknown = challenge.id;
+    if (!isChallengeId(challengeId) || challengeId === "classic" || !isChallengeSettings(challenge.settings) ||
+        !validAssignments(challenge.types, (value) => allTypes.some((type) => type === value)) ||
+        !validAssignments(challenge.generations, (value) => typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 9) ||
+        (challenge.mirror !== null && !challenge.settings.mirror) ||
+        (challenge.target !== null && challenge.settings.rival !== "manual") ||
         !game.players.every(({ id }) => (!challenge.settings.monotype || allTypes.includes(challenge.types[id])) &&
           (!challenge.settings.regional || Number.isInteger(challenge.generations[id]) &&
             challenge.generations[id] >= 1 && challenge.generations[id] <= 9)) ||

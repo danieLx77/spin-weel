@@ -1,10 +1,11 @@
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { cacheLoadedFeatures } from "../offline-feature";
 import { writeSnapshot } from "../persistence.mjs";
+import { downloadRecovery } from "./recovery-download";
 import { TrainerEditor } from "./TrainerEditor";
 import { TrainerCards, type OpenTrainerDex } from "./TrainerCards";
 import { TrainerIdentity } from "./TrainerIdentity";
-import { addTrainerSnapshot, readTrainerHistory, snapshot, snapshotText, TRAINER_HISTORY_KEY, type TrainerSnapshot } from "./trainer-history";
+import { addTrainerSnapshot, recoverTrainerHistory, packTrainerHistory, snapshot, snapshotText, TRAINER_HISTORY_KEY, type TrainerSnapshot } from "./trainer-history";
 import { reusableTrainers, trainerFor, type TrainerProfile } from "./trainers";
 import type { RegionalTheme } from "./regions";
 import type { Game, Player } from "./rules";
@@ -32,10 +33,15 @@ export default function TrainerWorkspace(props: {
   let saved: string | null = null;
   let initial: TrainerSnapshot[] = [];
   let readError = false;
+  let quarantine: unknown[] = [];
+  let repaired = 0;
   if (props.view.kind === "history" || props.view.kind === "save") {
     try {
       saved = localStorage.getItem(TRAINER_HISTORY_KEY);
-      initial = readTrainerHistory(saved);
+      const history = recoverTrainerHistory(saved);
+      initial = history.records;
+      quarantine = history.quarantine;
+      repaired = history.repaired;
     } catch {
       readError = true;
       setMessage("Não foi possível ler as equipes anteriores. Os dados salvos foram preservados.");
@@ -46,7 +52,7 @@ export default function TrainerWorkspace(props: {
   function persist(next: TrainerSnapshot[]) {
     if (readError) return false;
     try {
-      saved = writeSnapshot(localStorage, TRAINER_HISTORY_KEY, saved, JSON.stringify(next));
+      saved = writeSnapshot(localStorage, TRAINER_HISTORY_KEY, saved, packTrainerHistory(next, quarantine));
       setRecords(next);
       return true;
     } catch {
@@ -56,7 +62,7 @@ export default function TrainerWorkspace(props: {
   }
   function save() {
     try {
-      if (persist(addTrainerSnapshot(records(), current()))) setMessage("Dinâmica salva em Equipes anteriores.");
+      if (persist(addTrainerSnapshot(records(), current(), quarantine))) setMessage("Dinâmica salva em Equipes anteriores.");
     } catch (error) {
       setMessage((error as Error).message);
     }
@@ -97,6 +103,16 @@ export default function TrainerWorkspace(props: {
       <button class="primary" disabled={readError} onClick={save}>Confirmar salvamento</button>
     </Show>
     <Show when={props.view.kind === "history"}>
+      <Show when={quarantine.length || repaired || readError}>
+        <div class="pk-status" role="status">
+          <Show when={quarantine.length}><p>Registros preservados para recuperação: {quarantine.length}.</p></Show>
+          <Show when={repaired}><p>Registros com dados derivados recuperados: {repaired}.</p></Show>
+          <Show when={readError ? saved !== null : quarantine.length > 0}>
+            <button class="secondary-button" onClick={() => downloadRecovery("volta-equipes-recuperacao.json",
+              readError ? saved! : JSON.stringify(quarantine, null, 2))}>Baixar dados de recuperação</button>
+          </Show>
+        </div>
+      </Show>
       <div hidden={!!selection()}>
         <p class="muted">{records().length} / 50 registros</p>
         <Show when={copy()}><textarea aria-label="Resumo da dinâmica" rows={8} readonly value={copy()} /></Show>
