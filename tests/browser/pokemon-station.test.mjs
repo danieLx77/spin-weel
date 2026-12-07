@@ -71,12 +71,23 @@ test("estação é responsiva, mantém a etapa ativa e permite trocar o tema sem
   const page = await open(t);
   await button(page, "Normal").click();
   const wheels = page.locator(".pk-wheel-card:visible");
-  for (const width of [320, 375, 430, 768, 1024, 1280, 1440]) {
+  for (const width of [320, 375, 430, 768, 1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Overflow em ${width}px`);
     assert.equal(await wheels.count(), width <= 800 ? 1 : 3);
     if (width >= 1280) assert.ok(await wheels.first().locator(".wheel-frame").evaluate((el) => el.offsetWidth >= 300));
   }
+  const theme = () => page.evaluate(() => ({
+    canvas: getComputedStyle(document.documentElement).backgroundColor,
+    accent: getComputedStyle(document.querySelector(".pk-page")).getPropertyValue("--pk-region-accent"),
+  }));
+  const volta = await theme();
+  await openMenuSection(page, "Temas regionais");
+  await menu(page).getByRole("radio", { name: "Kanto", exact: true }).press("Space");
+  const kanto = await theme();
+  assert.equal(kanto.canvas, volta.canvas);
+  assert.notEqual(kanto.accent, volta.accent);
+  await closeMenu(page);
   const before = await saved(page);
   const typeWheel = page.locator('.pk-wheel-card[data-step="type"]');
   assert.equal(await typeWheel.getAttribute("data-theme"), "great");
@@ -144,7 +155,10 @@ test("Clássico alterna jogadores e explica como recuperar uma combinação sem 
 
 test("a entrada tradicional reutiliza a Poké Ball e os controles têm ícones e área de toque", async (t) => {
   const page = await open(t);
+  const canvas = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  const pokemonCanvas = await canvas();
   await button(page, "Voltar às roletas").click();
+  assert.notEqual(await canvas(), pokemonCanvas);
   const entrance = button(page, "Modo Pokémon");
   await entrance.locator('.pk-ball[data-ball="poke"]').waitFor();
   await entrance.click();

@@ -65,10 +65,10 @@
 }
 .pk-complete {
   padding: 12px 14px;
-  border: 1px solid #a7d4c6;
+  border: 1px solid var(--pk-success);
   border-radius: var(--radius);
-  background: #f0faf6;
-  color: #123a31;
+  background: var(--pk-success-tint);
+  color: var(--pk-success);
   font-size: 16px;
   font-weight: 650;
 }
@@ -112,12 +112,12 @@
   align-content: start;
   gap: 4px;
 }
-.pk-page :is(input:not([type="checkbox"]), select, textarea) {
-  border: 1px solid var(--line);
-  background: var(--surface);
-  border-radius: 7px;
-  color: inherit;
-  min-height: 38px;
+.pk-page :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
+  border: 1px solid var(--pk-control-line);
+  background: var(--pk-well);
+  border-radius: var(--pk-radius-control);
+  color: var(--pk-ink);
+  min-height: var(--pk-control);
   padding: 6px 9px;
 }
 .pk-settings-row input {
@@ -139,16 +139,16 @@
   min-height: 32px;
 }
 .pk-check-grid input {
-  accent-color: #16634f;
+  accent-color: var(--pk-signal);
   width: 16px;
   height: 16px;
   flex-shrink: 0;
 }
 .pk-type {
   display: inline-flex;
-  border: 1px solid color-mix(in srgb, var(--type-color) 72%, #fff);
-  background: color-mix(in srgb, var(--type-color) 21%, #fff);
-  color: #27272a;
+  border: 1px solid color-mix(in srgb, var(--type-color) 55%, var(--pk-line));
+  background: color-mix(in srgb, var(--type-color) 22%, var(--pk-raised));
+  color: var(--pk-ink);
   font-size: 11px;
   font-weight: 650;
   border-radius: 5px;
@@ -172,10 +172,6 @@
   border-radius: 10px;
   padding: 10px;
 }
-.pk-current {
-  border-color: #32816b;
-  box-shadow: inset 0 0 0 1px #32816b;
-}
 .pk-team-heading label,
 .pk-team-heading input {
   width: 100%;
@@ -185,7 +181,7 @@
   font-weight: 650;
 }
 .pk-active-label {
-  color: #16634f;
+  color: var(--pk-signal);
   font-size: 12px;
   margin-top: 4px;
 }
@@ -355,12 +351,11 @@
 }
 .pk-theme-preview .pk-ball { width: 29px; }
 .pk-theme-option input:checked + .pk-theme-preview {
-  border-color: #16634f;
-  box-shadow: inset 0 0 0 1px #16634f;
-  background: #edf9f4;
+  border-color: var(--pk-region-accent);
+  background: var(--pk-region-tint);
   font-weight: 650;
 }
-.pk-theme-option input:focus-visible + .pk-theme-preview { outline: 2px solid #194db4; outline-offset: 2px; }
+.pk-theme-option input:focus-visible + .pk-theme-preview { outline: 2px solid var(--pk-signal); outline-offset: 2px; }
 .pk-theme-option input:disabled + .pk-theme-preview { opacity: .65; cursor: default; }
 .pk-experience-controls {
   display: flex;
@@ -375,17 +370,16 @@
   min-height: 44px;
   gap: 7px;
 }
-.pk-experience-controls input { accent-color: #16634f; }
+.pk-experience-controls input { accent-color: var(--pk-signal); }
 .pk-experience-controls input[type="range"] { width: min(150px, 100%); }
 
 .pk-reveal {
   margin-top: 15px;
   padding: clamp(12px, 2.5vw, 24px);
-  border: 1px solid color-mix(in srgb, var(--pk-accent) 42%, #fff);
-  border-left: 4px solid var(--pk-accent);
+  border: 1px solid var(--pk-line);
   border-radius: var(--radius);
-  background: var(--pk-light);
-  color: #202331;
+  background: var(--pk-raised);
+  color: var(--pk-ink);
   scroll-margin: 12px;
 }
 .pk-reveal-content, .pk-capture {
@@ -404,9 +398,9 @@
   width: 90px;
   height: 90px;
   flex-basis: 90px;
-  border: 1px solid #17192220;
+  border: 1px solid var(--pk-line);
   border-radius: 18px;
-  background: #fffd;
+  background: var(--pk-well);
   image-rendering: pixelated;
 }
 .pk-reveal-slot { font-size: 13px; font-weight: 600; margin-top: 8px; overflow-wrap: anywhere; }
@@ -484,26 +478,26 @@
   max-height: min(92dvh, 1100px);
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid #d4bdc2;
-  border-top: 4px solid #ad243c;
-  border-radius: 14px;
-  background: #fbf9fa;
-  color: #27272a;
-  box-shadow: 0 25px 80px #18181b45;
+  border: 1px solid var(--pk-line);
+  border-radius: var(--pk-radius);
+  background: var(--pk-raised);
+  color: var(--pk-ink);
+  box-shadow: var(--pk-overlay-shadow);
+  scroll-padding-block-start: 76px;
 }
-.pk-dex::backdrop { background: #18181b8c; }
+.pk-dex::backdrop { background: var(--pk-scrim); }
 html:has(.pk-dex[open]) { overflow: hidden; }
 .dex-shell-header {
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: var(--pk-overlay-header);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 12px clamp(12px, 3vw, 24px);
-  background: #fff;
-  border-bottom: 1px solid #ebdce0;
+  background: var(--pk-raised);
+  border-bottom: 1px solid var(--pk-line);
 }
 .dex-shell-header h2 {
   display: flex;

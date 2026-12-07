@@ -42,11 +42,12 @@ import { PokemonMenu } from "./PokemonMenu";
 import { PokemonReveal } from "./PokemonReveal";
 import { TrainerIdentity } from "./TrainerIdentity";
 import { RegionalThemes } from "./RegionalThemes";
-import { regionTheme } from "./regions";
+import { arenaRegionAccent } from "./regions";
 import { editTrainer, readTrainers, renameTrainer, trainerFor, type TrainerProfile } from "./trainers";
 import type { TrainerView } from "./TrainerWorkspace";
 import "./pokemon.css";
 import "./pokemon-trainers.css";
+import "./pokemon-tokens.css";
 import "./pokemon-station.css";
 
 const generationColors = optionColors(generations.length);
@@ -93,7 +94,11 @@ function PokemonWheel(props: {
     <section class="pk-wheel-card" data-theme={props.theme} data-state={state()} data-step={props.step}>
       <h3>{name()}</h3>
       <span class="pk-wheel-result">{props.selected || props.disabledText}</span>
-      <span class="pk-wheel-status">{props.stateText}</span>
+      <span class="pk-wheel-status">
+        <Show when={state() === "ready"}><ActionIcon name="spin" /></Show>
+        <Show when={state() === "complete"}><ActionIcon name="check" /></Show>
+        {props.stateText}
+      </span>
       <div class="pk-wheel-display" classList={{ "pk-wheel-concealed": props.concealed }}>
         <Wheel name={name()} options={props.options} duration={2000} largeLabels selectedId={props.selectedId}
           reduced={props.reduced} still={props.reduced} mystery={false}
@@ -292,7 +297,6 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
   try { setAppearance(readAppearance(localStorage.getItem(APPEARANCE_KEY))); }
   catch { setAppearanceError(true); }
   const regionalTheme = () => appearance().region ?? "volta";
-  const regionalPalette = () => regionTheme(regionalTheme());
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const [reduced, setReduced] = createSignal(motion.matches);
   const [phase, setPhase] = createSignal<CapturePhase>(initial.round.result ? "revealed" : "idle");
@@ -710,8 +714,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
 
   return (
     <main class="pk-page" data-region={regionalTheme()} style={{
-      "--pk-region-ink": regionalPalette().ink, "--pk-region-accent": regionalPalette().accent,
-      "--pk-region-tint": regionalPalette().tint, "--pk-region-detail": regionalPalette().detail,
+      "--pk-region-accent": arenaRegionAccent[regionalTheme()],
     }}>
       <header class="pk-header">
         <h1 tabindex="-1" ref={(el) => queueMicrotask(() => el.focus())}><BallMark theme="poke" /> Modo Pokémon</h1>
@@ -722,8 +725,8 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
             aria-expanded={menuOpen()} onClick={() => { menu.showModal(); setMenuOpen(true); }}>
             <ActionIcon name={menuOpen() ? "close" : "menu"} />Menu Pokémon
           </button>
-          <button class="pk-header-action pk-header-return" disabled={busy()} onClick={props.close}>
-            <ActionIcon name="back" />Voltar às roletas
+          <button class="pk-header-action pk-header-return" aria-label="Voltar às roletas" disabled={busy()} onClick={props.close}>
+            <ActionIcon name="back" /><span class="pk-return-full">Voltar às roletas</span><span class="pk-return-short">Roletas</span>
           </button>
         </div>
       </header>
@@ -757,7 +760,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
                 event.preventDefault();
                 document.getElementById("pk-teams-title")?.focus();
               }}>Ver equipes</a>
-              <button class="primary" hidden={!!result() || pendingChoice() || (mode() === "starter" && !!round().type)} disabled={locked() || !step()} onClick={() => void run(true)}>Sortear automaticamente</button>
+              <button class="primary" hidden={!!result() || pendingChoice() || (mode() === "starter" && !!round().type)} disabled={locked() || !step()} onClick={() => void run(true)}><ActionIcon name="spin" />Sortear automaticamente</button>
               <Show when={challenge() && mode() === "starter" && round().type && candidates().length && !result()}>
                 <button class="primary" disabled={locked()} onClick={() => {
                   audio.unlock();

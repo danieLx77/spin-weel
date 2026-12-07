@@ -48,10 +48,29 @@ A navegação principal separa quatro tarefas: uma roleta, roletas simultâneas,
 
 Ações de importar/exportar JSON/CSV e o catálogo de modelos foram removidos. Cópia de texto continua disponível. A engrenagem representa configurações; a paleta abre exclusivamente a personalização da apresentação. Os dois painéis compartilham comportamento de fechamento por Escape, clique fora e reposicionamento em telas pequenas.
 
-## Estação Pokémon
+## Modo Pokémon — Arena escura
 
-A estação usa uma superfície azul-noite (`#162138`) com o compartimento ativo em azul-ardósia (`#202B46`). O âmbar (`#FFD67F`) marca a ação principal e a etapa disponível. As cores das Pokébolas dão identidade às rodas. A seleção de região colore o entorno, o foco em superfícies claras e os cartões, com a estação mantendo sua leitura.
+Modo de uso misto. A estação é o centro da experiência de sorteio. Menu, pesquisa, análise e edição usam o mesmo sistema nas tarefas de operação. A distribuição da tela segue a rodada, as roletas e as equipes.
 
-A escala usa a fonte local do aplicativo, peso alto para treinador e resultados, metadados de 13 px e controles de pelo menos 44 px. Os tokens do modo ficam em `pokemon-station.css`. A estação usa raio de 16 px e controles de 8 px. A sombra marca a profundidade do painel lateral. Os cartões de equipe usam borda e a cor do perfil. O painel abre em 170 ms e respeita a preferência de movimento reduzido.
+| Papel | Token | Valor |
+| --- | --- | --- |
+| Fundo da viewport | `--pk-canvas` | `#0d1424` |
+| Estação e cartões | `--pk-surface` | `#151f33` |
+| Diálogos, menu e área ativa | `--pk-raised` | `#1d2a41` |
+| Campos e posições de equipe | `--pk-well` | `#101a2b` |
+| Hover | `--pk-hover` | `#293954` |
+| Divisor e contorno de controle | `--pk-line` / `--pk-control-line` | `#33445f` / `#6b7e9b` |
+| Texto principal e secundário | `--pk-ink` / `--pk-muted` | `#eef2fa` / `#b0bfd4` |
+| Marca e referência à Pokédex | `--pk-brand` | `#ffa4ac` |
+| Ação principal, foco e rodada | `--pk-signal` / `--pk-on-signal` | `#f5c65d` / `#211707` |
+| Erro ou ação destrutiva | `--pk-danger` / `--pk-danger-tint` | `#ffabb5` / `#3d2637` |
+| Conclusão | `--pk-success` / `--pk-success-tint` | `#a3e9c8` / `#173834` |
 
-Desktop usa três rodas no Normal e duas no Inicial. Até 800 px, um indicador de sequência acompanha uma roda por vez. O painel lateral passa a ocupar toda a largura até 560 px. Captura e Draft usam a área das rodas e mantêm os resultados das etapas à vista.
+- Os tokens vivem em `src/pokemon/pokemon-tokens.css`. O fundo e o esquema de cores do navegador acompanham a presença de `.pk-page`. A escala usa a fonte de sistema existente, rótulos em 0,9375 rem, metadados em 0,875 rem, títulos em 1,35–1,75 rem e números tabulares no progresso. Controles têm altura de referência de 44 px. O espaçamento usa incrementos de 4 e 8 px.
+- Primários recebem preenchimento âmbar. O giro individual fica em contorno âmbar. Ações secundárias usam a superfície elevada e ações de apoio ficam sobre o próprio fundo. Estados indisponíveis preservam o nome da ação. Abas e seleção mostram diferença de forma, texto, ícone ou sublinhado conforme o componente.
+- A estação mantém duas rodas no Inicial e três no Normal, com dimensão máxima de 360 px para o palco de cada roda no desktop. Até 800 px, a trilha de etapas acompanha uma roda por vez. Captura e Draft ocupam a estação quando a rodada exige revisão. Os setores, o aro e o miolo usam a paleta de cada Pokébola.
+- A ficha do treinador usa avatar com contorno da cor do perfil, nome editável, progresso nativo, indicação textual da vez e posições da equipe gravadas na própria superfície. As posições ficam em seis colunas quando há largura no cartão e em três quando o cartão é estreito. Os sprites abrem a Pokédex. Edição, cartão, análise e gerenciamento ficam no rodapé da ficha.
+- Cada região usa um acento em `arenaRegionAccent`, em `regions.ts`, aplicado a amostras, abas e seleções. `--pk-region-tint` mistura esse acento com a superfície elevada. O fundo comum, o âmbar, as paletas das rodas e as paletas de exportação continuam com papéis próprios.
+- Diálogos centralizados e menu lateral compartilham superfície, scrim, contornos de controles, rolagem interna e foco visível. A sombra indica elevação de sobreposição. A transição curta dos controles e do menu respeita a preferência por movimento reduzido.
+
+A composição adota camadas de superfície do [Carbon](https://www.carbondesignsystem.com/building-blocks/foundations/color/guidelines) e a distinção entre fundo base e elevado do [Apple HIG](https://developer.apple.com/design/human-interface-guidelines/dark-mode). A hierarquia segue escala, proximidade e contraste descritos pelo [NN/g](https://www.nngroup.com/articles/principles-visual-design/). O [Game Accessibility Guidelines](https://gameaccessibilityguidelines.com/provide-high-contrast-between-text-ui-and-background/) fundamenta o uso de fundos estáveis sob texto e a [WCAG 2.2](https://www.w3.org/TR/WCAG22/) orienta os alvos e critérios de contraste.

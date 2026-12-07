@@ -1,3 +1,4 @@
+import { ActionIcon } from "../Icons";
 import { For, createSignal, type JSX } from "solid-js";
 
 const groups = [
@@ -40,7 +41,7 @@ export function PokemonMenu(props: {
       <For each={groups}>{([group, entries]) => <section>
         <h3>{group}</h3>
         <ul><For each={entries}>{([id, label]) => <li>
-          <button onClick={(event) => openView(id, event.currentTarget)}>{label}</button>
+          <button onClick={(event) => openView(id, event.currentTarget)}>{label}<ActionIcon name="back" /></button>
         </li>}</For></ul>
       </section>}</For>
     </nav>

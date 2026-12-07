@@ -1,13 +1,13 @@
 .dex-body {
   padding: clamp(12px, 3vw, 24px);
-  --dex-line: #e8dfe4;
-  --dex-muted: #5c5059;
+  --dex-line: var(--pk-line);
+  --dex-muted: var(--pk-muted);
 }
-.dex-body :is(h3, h4) { color: #251c29; font-weight: 700; }
+.dex-body :is(h3, h4) { color: var(--pk-ink); font-weight: 700; }
 .dex-body h3 { font-size: clamp(22px, 4vw, 34px); line-height: 1.12; letter-spacing: -.035em; overflow-wrap: anywhere; }
 .dex-body h4 { font-size: 17px; }
-.dex-body :focus-visible { outline: 2px solid #99243d; outline-offset: 2px; }
-.dex-body :is(input, select) { width: 100%; min-width: 0; min-height: 44px; background: #fff; }
+.dex-body :focus-visible { outline: 2px solid var(--pk-signal); outline-offset: 2px; }
+.dex-body :is(input, select) { width: 100%; min-width: 0; min-height: 44px; background: var(--pk-well); }
 .dex-body label { display: grid; align-content: start; gap: 4px; min-width: 0; font-size: 13px; font-weight: 650; }
 .dex-search, .dex-filters { display: grid; gap: 10px; }
 .dex-search { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); margin: 15px 0; }
@@ -35,7 +35,7 @@
   height: 100%;
   min-height: 102px;
   text-align: start;
-  background: #fff;
+  background: var(--pk-well);
   border: 1px solid var(--dex-line);
   border-top: 3px solid var(--dex-type);
   border-radius: 10px;
@@ -43,8 +43,8 @@
   transition: background 150ms ease, box-shadow 150ms ease;
 }
 .dex-card .pk-member :is(img, .pk-sprite-placeholder) { width: 48px; height: 48px; flex-basis: 48px; }
-.dex-card:hover { background: color-mix(in srgb, var(--dex-type) 11%, white); box-shadow: 0 3px 9px #261b2513; }
-.dex-card:active { background: color-mix(in srgb, var(--dex-type) 20%, white); }
+.dex-card:hover { background: color-mix(in srgb, var(--dex-type) 15%, var(--pk-hover)); }
+.dex-card:active { background: color-mix(in srgb, var(--dex-type) 22%, var(--pk-hover)); }
 .dex-pagination { justify-content: center; margin-top: 17px; }
 .dex-detail-nav { margin-bottom: 13px; }
 .dex-detail-nav > div { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -54,9 +54,9 @@
   gap: 18px;
   align-items: center;
   padding: clamp(12px, 3vw, 26px);
-  border: 1px solid color-mix(in srgb, var(--dex-type) 50%, white);
+  border: 1px solid color-mix(in srgb, var(--dex-type) 50%, var(--pk-line));
   border-radius: 14px;
-  background: linear-gradient(130deg, color-mix(in srgb, var(--dex-type) 23%, white), #fff);
+  background: color-mix(in srgb, var(--dex-type) 20%, var(--pk-well));
 }
 .dex-art { display: grid; place-items: center; min-height: 126px; }
 .dex-art :is(img, .pk-sprite-placeholder) { width: min(100%, 200px); height: auto; aspect-ratio: 1; object-fit: contain; }
@@ -69,15 +69,15 @@
 .dex-category-tag, .dex-language, .dex-version {
   border: 1px solid var(--dex-line);
   border-radius: 5px;
-  background: #fff;
-  color: #5c3549;
+  background: var(--pk-well);
+  color: var(--pk-ink);
   font-size: 11px;
   padding: 1px 5px;
 }
 .dex-language { margin-inline-start: 4px; }
 .dex-form-select { margin-top: 12px; max-width: 320px; }
 .dex-section {
-  background: #fff;
+  background: var(--pk-well);
   border: 1px solid var(--dex-line);
   border-radius: 12px;
   padding: clamp(12px, 2.5vw, 20px);
@@ -92,7 +92,7 @@
 }
 .dex-facts > div, .dex-effectiveness > div {
   border-radius: 8px;
-  background: #f9f6f8;
+  background: var(--pk-surface);
   padding: 8px 10px;
   min-width: 0;
 }
@@ -102,8 +102,8 @@
 .dex-ability > small:not(.dex-language) { margin-inline-start: 6px; font-weight: 650; }
 .dex-bst {
   border-radius: 8px;
-  color: #811d33;
-  background: #fae8eb;
+  color: var(--pk-brand);
+  background: var(--pk-well);
   padding: 5px 10px;
   font-size: 13px;
 }
@@ -125,8 +125,8 @@
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
-.dex-meter { display: block; height: 9px; border-radius: 6px; overflow: hidden; background: #f3eaf0; }
-.dex-meter > span { display: block; height: 100%; border-radius: inherit; background: #ae2c4b; }
+.dex-meter { display: block; height: 9px; border-radius: 6px; overflow: hidden; background: var(--pk-well); }
+.dex-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--pk-signal); }
 .dex-evolutions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
@@ -137,9 +137,9 @@
   margin-top: 9px;
 }
 .dex-evolutions > li { border: 1px solid var(--dex-line); border-radius: 9px; padding: 8px; }
-.dex-evolutions > .dex-evolution-current { border-color: #b76478; background: #fff8f9; }
+.dex-evolutions > .dex-evolution-current { border-color: var(--pk-region-accent); background: var(--pk-region-tint); }
 .dex-evolution-path { display: grid; grid-template-columns: minmax(0, 1fr) 1em minmax(0, 1fr); align-items: center; gap: 7px; }
-.dex-evolution-path > span { color: #97263e; }
+.dex-evolution-path > span { color: var(--pk-region-accent); }
 .dex-evolution-pokemon {
   min-width: 0;
   min-height: 50px;
@@ -152,11 +152,11 @@
   text-align: start;
   overflow-wrap: anywhere;
 }
-.dex-evolution-pokemon[aria-current], .dex-evolution-pokemon:hover { border-color: #e7b7c4; background: #fff; }
+.dex-evolution-pokemon[aria-current], .dex-evolution-pokemon:hover { border-color: var(--pk-line); background: var(--pk-well); }
 .dex-evolution-pokemon :is(img, .pk-sprite-placeholder) { width: 44px; height: 44px; flex: 0 0 44px; object-fit: contain; }
 .dex-evolution-pokemon :is(small, strong) { display: block; font-size: 13px; }
 .dex-evolution-pokemon small { color: var(--dex-muted); }
-.dex-evolution-methods { padding: 4px 4px 0; margin: 0; list-style: none; font-size: 13px; color: #4b3f48; overflow-wrap: anywhere; }
+.dex-evolution-methods { padding: 4px 4px 0; margin: 0; list-style: none; font-size: 13px; color: var(--pk-muted); overflow-wrap: anywhere; }
 .dex-evolution-methods li + li { margin-top: 4px; }
 .dex-version { margin-inline-start: 5px; }
 @media (max-width: 480px) {

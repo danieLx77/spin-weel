@@ -15,28 +15,28 @@
   align-content: start;
   gap: 6px;
   padding: 11px;
-  border: 1px solid #e8dfe4;
+  border: 1px solid var(--pk-line);
   border-radius: 10px;
-  color: #2d252c;
-  background: #fff;
+  color: var(--pk-ink);
+  background: var(--pk-well);
 }
-.pk-challenge-card > span:last-child { font-size: 13px; color: #5c5059; }
+.pk-challenge-card > span:last-child { font-size: 13px; color: var(--pk-muted); }
 .pk-challenge-icon {
   display: grid;
   place-items: center;
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: #fae8ed;
-  color: #99243d;
+  background: var(--pk-raised);
+  color: var(--pk-region-accent);
   font-size: 17px;
 }
-.pk-challenge-option:hover .pk-challenge-card { background: #fdf7fa; }
-.pk-challenge-option input:focus-visible + .pk-challenge-card { outline: 2px solid #99243d; outline-offset: 2px; }
+.pk-challenge-option:hover .pk-challenge-card { background: var(--pk-hover); }
+.pk-challenge-option input:focus-visible + .pk-challenge-card { outline: 2px solid var(--pk-region-accent); outline-offset: 2px; }
 .pk-challenge-option input:checked + .pk-challenge-card, .pk-draft-selected {
-  border-color: #a53651;
-  background: #fff4f7;
-  box-shadow: inset 0 0 0 1px #a53651;
+  border-color: var(--pk-region-accent);
+  background: var(--pk-region-tint);
+  box-shadow: inset 0 0 0 1px var(--pk-region-accent);
 }
 .pk-challenge-config-line, .pk-challenge-preview, .pk-challenge-round {
   display: flex;
@@ -48,17 +48,17 @@
 .pk-challenge-choice { display: grid; min-width: 0; gap: 4px; font-size: 13px; font-weight: 600; }
 .pk-challenge-choice :is(select,input) { min-height: 44px; max-width: 100%; }
 .pk-challenge-toggle { display: flex; align-items: center; min-height: 44px; gap: 6px; font-size: 13px; }
-.pk-challenge-toggle input { accent-color: #99243d; }
+.pk-challenge-toggle input { accent-color: var(--pk-region-accent); }
 .pk-challenge-preview, .pk-challenge-round, .pk-draft {
-  border: 1px solid #eadce2;
+  border: 1px solid var(--pk-line);
   border-radius: 10px;
-  background: #fcf7f9;
+  background: var(--pk-raised);
   padding: 12px;
 }
 .pk-challenge-preview { justify-content: space-between; }
 .pk-challenge-preview > div { min-width: 0; overflow-wrap: anywhere; }
 .pk-challenge-preview p, .pk-challenge-round { font-size: 13px; }
-.pk-challenge-error { color: #a21c35; font-weight: 650; }
+.pk-challenge-error { color: var(--pk-danger); font-weight: 650; }
 .pk-challenge-round { margin-top: 12px; align-items: center; }
 .pk-challenge-types { display: grid; width: 100%; gap: 5px; }
 .pk-challenge-types > span { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }

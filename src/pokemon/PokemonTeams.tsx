@@ -1,3 +1,4 @@
+import { ActionIcon } from "../Icons";
 import { TrainerAvatar } from "./TrainerIdentity";
 import { trainerColor, trainerFor } from "./trainers";
 import { regions } from "./regions";
@@ -62,8 +63,9 @@ export function PokemonTeams(props: {
       <div class="pk-team-grid">
         <For each={props.game.players}>{(player, index) => {
           const profile = () => trainerFor(props.game, player);
+          const active = () => props.game.currentId === player.id && !complete(props.game);
           return (
-          <article class="pk-team" style={{ "--trainer-accent": trainerColor(profile().color).value }} classList={{ "pk-current": props.game.currentId === player.id && !complete(props.game) }}>
+          <article class="pk-team" style={{ "--trainer-accent": trainerColor(profile().color).value }} classList={{ "pk-current": active() }}>
             <div class="pk-team-heading">
               <TrainerAvatar id={profile().avatar} />
               <label>
@@ -74,13 +76,19 @@ export function PokemonTeams(props: {
                   if (name && name !== player.name && !props.rename(player.id, name)) event.currentTarget.value = player.name;
                 }} />
               </label>
-              <span class="muted">{player.team.length}/{props.game.teamSize}</span>
+              <div class="pk-team-progress">
+                <span aria-hidden="true">{player.team.length}/{props.game.teamSize}</span>
+                <progress max={props.game.teamSize} value={player.team.length} aria-label={`Progresso da equipe de ${player.name}`}
+                  aria-valuetext={`${player.team.length} de ${props.game.teamSize}`} />
+              </div>
             </div>
-            <Show when={profile().region}>{(region) => <p class="muted pk-favorite-region">Região favorita · {regions[region()].name}</p>}</Show>
-            <Show when={props.game.currentId === player.id && !complete(props.game)}>
-              <p class="pk-active-label">Jogador da rodada</p>
-            </Show>
-            <ul class="pk-roster" data-large={player.team.length > 6} aria-label={`Pokémon de ${player.name}`}>
+            <div class="pk-team-meta">
+              <Show when={active()}>
+                <p class="pk-active-label"><ActionIcon name="spin" />Jogador da rodada</p>
+              </Show>
+              <Show when={profile().region}>{(region) => <p class="muted pk-favorite-region">Região favorita · {regions[region()].name}</p>}</Show>
+            </div>
+            <ul class="pk-roster" aria-label={`Pokémon de ${player.name}`}>
               <For each={player.team}>{(member) => (
                 <li>
                   <button class="pk-roster-pokemon" aria-haspopup="dialog" aria-label={`Ver ${byPokemonId.get(member.pokemonId)!.name} na Pokédex`}
@@ -91,17 +99,23 @@ export function PokemonTeams(props: {
                 </li>
               )}</For>
               <For each={Array.from({ length: Math.min(6, props.game.teamSize) - Math.min(6, player.team.length) })}>{() =>
-                <li class="pk-empty-team" aria-hidden="true"><span /></li>
+                <li class="pk-empty-team" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M3 12h6m6 0h6" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                </li>
               }</For>
             </ul>
             <Show when={!player.team.length}><span class="sr-only">Equipe vazia</span></Show>
             <div class="pk-actions pk-team-actions">
               <button id={`trainer-edit-${player.id}`} class="secondary-button" aria-haspopup="dialog"
-                aria-label={`Editar treinador: ${player.name}`} disabled={props.busy} onClick={(event) => props.openTrainer({ kind: "edit", player }, event.currentTarget)}>Editar treinador</button>
+                aria-label={`Editar treinador: ${player.name}`} disabled={props.busy} onClick={(event) => props.openTrainer({ kind: "edit", player }, event.currentTarget)}><ActionIcon name="settings" />Editar treinador</button>
               <button class="secondary-button" aria-haspopup="dialog" aria-label={`Cartão de treinador: ${player.name}`}
-                onClick={(event) => props.openTrainer({ kind: "card", player }, event.currentTarget)}>Cartão de treinador</button>
+                onClick={(event) => props.openTrainer({ kind: "card", player }, event.currentTarget)}><ActionIcon name="dex" />Cartão de treinador</button>
               <button class="secondary-button" type="button" aria-haspopup="dialog" aria-label={`Analisar equipe de ${player.name}`}
-                onClick={(event) => props.analyze(player, event.currentTarget)}>Analisar equipe</button>
+                onClick={(event) => props.analyze(player, event.currentTarget)}><ActionIcon name="list" />Analisar equipe</button>
             </div>
             <details class="pk-team-options">
               <summary>Gerenciar equipe</summary>

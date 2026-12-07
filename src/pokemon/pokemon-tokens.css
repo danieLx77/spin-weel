@@ -1,0 +1,98 @@
+/* Pokémon mode owns the document canvas only while its route is mounted. */
+:root:has(.pk-page) {
+  --pk-canvas: #0d1424;
+  background: var(--pk-canvas);
+  color-scheme: dark;
+}
+
+.pk-page {
+  /* Canvas → station and teams → dialogs → controls. Wells sit below their parent. */
+  --pk-surface: #151f33;
+  --pk-raised: #1d2a41;
+  --pk-well: #101a2b;
+  --pk-hover: #293954;
+  --pk-line: #33445f;
+  --pk-control-line: #6b7e9b;
+  --pk-ink: #eef2fa;
+  --pk-muted: #b0bfd4;
+  --pk-brand: #ffa4ac;
+  --pk-signal: #f5c65d;
+  --pk-signal-hover: #ffda87;
+  --pk-on-signal: #211707;
+  --pk-danger: #ffabb5;
+  --pk-danger-tint: #3d2637;
+  --pk-success: #a3e9c8;
+  --pk-success-tint: #173834;
+  --pk-info: #a9e0f2;
+  --pk-special: #d5c6ff;
+  --pk-region-tint: color-mix(in srgb, var(--pk-region-accent) 12%, var(--pk-raised));
+  --pk-space: 8px;
+  --pk-radius: 14px;
+  --pk-radius-control: 8px;
+  --pk-control: 44px;
+  --pk-type-small: .875rem;
+  --pk-type-label: .9375rem;
+  --pk-weight-label: 650;
+  --pk-transition: 150ms;
+  --pk-overlay-header: 2;
+  --pk-scrim: #070d19bd;
+  --pk-overlay-shadow: 0 18px 52px #05091280;
+
+  /* Bridge shared controls to arena roles without changing the regular wheel. */
+  --surface: var(--pk-surface);
+  --subtle: var(--pk-raised);
+  --text: var(--pk-ink);
+  --muted: var(--pk-muted);
+  --line: var(--pk-line);
+  --danger: var(--pk-danger);
+  --radius: var(--pk-radius);
+  color: var(--pk-ink);
+}
+
+.pk-page .muted { color: var(--pk-muted); }
+.pk-page * {
+  scrollbar-color: var(--pk-control-line) transparent;
+}
+.pk-page ::selection { color: var(--pk-on-signal); background: var(--pk-signal); }
+.pk-page :is(input, textarea) { caret-color: var(--pk-ink); }
+.pk-page :is(input, textarea)::placeholder { color: var(--pk-muted); }
+.pk-page :is(button, summary, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--pk-signal);
+  outline-offset: 3px;
+}
+.pk-page :is(h1, h2, h3)[tabindex]:focus-visible { outline: 2px solid var(--pk-control-line); outline-offset: 4px; }
+.pk-page :is(button, summary, a) { -webkit-tap-highlight-color: #f5c65d33; }
+.pk-page :is(.primary, .secondary-button, .text-button, .pk-header-action) {
+  border-radius: var(--pk-radius-control);
+  min-block-size: var(--pk-control);
+  font-size: var(--pk-type-label);
+  font-weight: var(--pk-weight-label);
+  line-height: 1.25;
+  white-space: normal;
+}
+.pk-page .primary {
+  color: var(--pk-on-signal);
+  background: var(--pk-signal);
+  border-color: var(--pk-signal);
+}
+.pk-page .primary:hover:not(:disabled) { background: var(--pk-signal-hover); }
+.pk-page .secondary-button {
+  background: var(--pk-raised);
+  border-color: var(--pk-control-line);
+  color: var(--pk-ink);
+}
+.pk-page .secondary-button:hover:not(:disabled) { background: var(--pk-hover); }
+.pk-page .secondary-button.danger { color: var(--pk-danger); }
+.pk-page .text-button { color: var(--pk-muted); }
+.pk-page .text-button:hover:not(:disabled) { color: var(--pk-ink); background: var(--pk-hover); }
+.pk-page :is(.primary, .secondary-button, .text-button, .pk-header-action, .pk-mode-switch button):disabled {
+  color: var(--pk-muted);
+  border-color: var(--pk-line);
+  background: var(--pk-well);
+  opacity: .7;
+}
+.pk-page .save-failure { background: var(--pk-danger-tint); border-color: var(--pk-danger); color: var(--pk-danger); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-page :is(button, a, input, select, textarea) { transition: none; }
+}
