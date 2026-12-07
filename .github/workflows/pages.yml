@@ -13,7 +13,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 16
     env:
       BASE_PATH: /spin-weel/
     steps:
@@ -29,6 +29,22 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run check:dist
+      - run: npx --no-install playwright-core install --with-deps chromium
+      - name: Testar no Chromium
+        timeout-minutes: 7
+        env:
+          SPIN_BROWSER_ARTIFACTS: browser-artifacts
+        run: |
+          mkdir -p browser-artifacts
+          set -o pipefail
+          npm run test:browser 2>&1 | tee browser-artifacts/tap.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: chromium-results
+          path: browser-artifacts/
+          if-no-files-found: ignore
+          retention-days: 14
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         if: github.event_name != 'pull_request'
         with:

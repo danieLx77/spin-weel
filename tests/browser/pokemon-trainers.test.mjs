@@ -4,6 +4,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
+import { recordBrowserEvidence } from "./evidence.mjs";
 
 const base = process.env.BASE_PATH || "/";
 const pictures = process.env.SPIN_TRAINER_SCREENSHOTS;
@@ -38,6 +39,7 @@ async function open(t, options = {}) {
     if (event.type() === "error" && !/Failed to load resource: net::ERR_|blocked by CORS policy/.test(event.text())) errors.push(event.text());
   });
   page.on("dialog", (event) => { void event.accept(); });
+  await recordBrowserEvidence(t, page);
   t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
   await page.goto(url);
   await page.getByRole("heading", { name: "Modo Pokémon" }).waitFor();
@@ -230,4 +232,29 @@ test("cartão completo respeita nome longo, formas, paginação e fallback em 32
   await close(page, "Equipes anteriores");
   await edit(page, name).click();
   await dialog(page, "Editar treinador").getByLabel("Nome do treinador").waitFor();
+});
+
+test("histórico reabre e exporta registro íntegro entre entradas inválidas", { timeout: 25000 }, async (t) => {
+  const page = await open(t);
+  await manual(page, "grass");
+  await button(page, "Adicionar à equipe").click();
+  await saveHistory(page);
+  await close(page, "Salvar dinâmica");
+  const raw = await page.evaluate((key) => {
+    const original = JSON.parse(localStorage.getItem(key));
+    const corrupt = { ...original[0], id: "invalid", capacity: 999 };
+    original[0].complete = true;
+    original[0].teams[0].bst = { total: 999, average: 999 };
+    const raw = JSON.stringify([corrupt, ...original]);
+    localStorage.setItem(key, raw);
+    return raw;
+  }, historyKey);
+  await page.reload();
+  await button(page, "Equipes anteriores").click();
+  const history = dialog(page, "Equipes anteriores");
+  await history.getByText("Registros preservados para recuperação: 1.").waitFor();
+  await button(history, "Cartão anterior de Jogador 1").click();
+  await readPNG(page, history, 1200, 1138);
+  assert.match(await history.locator(".pk-card-members").textContent(), /BST total 318/);
+  assert.equal(await page.evaluate((key) => localStorage.getItem(key), historyKey), raw);
 });

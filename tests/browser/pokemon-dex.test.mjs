@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
+import { recordBrowserEvidence } from "./evidence.mjs";
 
 const storageKey = "volta:pokemon:v1";
 const base = process.env.BASE_PATH || "/";
@@ -56,6 +57,7 @@ async function externalDraw(page, generation, type) {
 
 test("catálogo paginado, busca, filtros, BST, detalhes e evoluções com retorno de foco", async (t) => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 980 } });
+  await recordBrowserEvidence(t, page);
   t.after(() => page.close());
   const failures = [];
   page.on("pageerror", (error) => failures.push(error.message));
@@ -133,6 +135,7 @@ test("catálogo paginado, busca, filtros, BST, detalhes e evoluções com retorn
 
 test("captura pendente, consulta do resultado, equipe e lista de candidatos preservam a dinâmica", async (t) => {
   const page = await browser.newPage({ viewport: { width: 1200, height: 1050 } });
+  await recordBrowserEvidence(t, page);
   t.after(() => page.close());
   await open(page);
   await externalDraw(page, 1, "grass");
@@ -188,6 +191,7 @@ test("captura pendente, consulta do resultado, equipe e lista de candidatos pres
 
 test("as três roletas temáticas continuam sorteando em sequência no modo Normal", async (t) => {
   const page = await browser.newPage({ reducedMotion: "reduce" });
+  await recordBrowserEvidence(t, page);
   t.after(() => page.close());
   await page.addInitScript(() => {
     crypto.getRandomValues = (array) => { array.fill(0); return array; };
@@ -205,8 +209,9 @@ test("as três roletas temáticas continuam sorteando em sequência no modo Norm
 
 test("ficha e catálogo funcionam offline, com fallback de imagens e sem estouro horizontal em 320 px", async (t) => {
   const context = await browser.newContext({ viewport: { width: 320, height: 820 }, reducedMotion: "reduce" });
-  t.after(() => context.close());
   const page = await context.newPage();
+  await recordBrowserEvidence(t, page);
+  t.after(() => context.close());
   // Remote images can be missing online and are not required by the offline mode.
   await page.route(/^https:\/\/raw\.githubusercontent\.com\//, (route) => route.abort());
   await open(page);

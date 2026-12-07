@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
+import { recordBrowserEvidence } from "./evidence.mjs";
 
 const base = process.env.BASE_PATH || "/";
 const screenshots = process.env.SPIN_SCREENSHOTS;
@@ -36,6 +37,7 @@ async function newPage(t, options = {}) {
   page.on("pageerror", (error) => errors.push(error.message));
   page.setDefaultTimeout(10000);
   await page.addInitScript(() => { crypto.getRandomValues = (array) => { array.fill(0); return array; }; });
+  await recordBrowserEvidence(t, page);
   t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
   await page.goto(url);
   await page.getByRole("heading", { name: "Modo Pokémon", exact: true }).waitFor();
@@ -229,4 +231,50 @@ test("Personalizado detecta conflitos e cria, edita, duplica e exclui presets qu
   await field(page, "Preset salvo").selectOption({ label: "Draft editado" });
   await action(page, "Iniciar Personalizado").click();
   assert.equal((await snapshot(page)).challenge.id, "custom");
+});
+
+test("perfil durante giro Draft é bloqueado e geração persistida aparece após recarga", { timeout: 20000 }, async (t) => {
+  const page = await newPage(t, { reducedMotion: "no-preference" });
+  await selectChallenge(page, "Draft");
+  await action(page, "Iniciar Draft").click();
+  await action(page, "Girar geração").click();
+  await page.getByText("Sorteio em andamento…", { exact: true }).waitFor();
+  const edit = action(page, "Editar treinador: Jogador 1");
+  assert.ok(await edit.isDisabled());
+  assert.equal((await snapshot(page)).round.generation, 1);
+  await page.reload();
+  await page.getByText("Gire a roleta de tipo.", { exact: true }).waitFor();
+  await edit.click();
+  const editor = page.getByRole("dialog", { name: "Editar treinador" });
+  await editor.getByLabel("Nome do treinador").fill("Treinadora QA");
+  await action(editor, "Salvar perfil").click();
+  await page.reload();
+  await page.getByRole("heading", { name: "Vez de Treinadora QA" }).waitFor();
+  assert.equal((await snapshot(page)).round.generation, 1);
+  await page.getByText("Gire a roleta de tipo.", { exact: true }).waitFor();
+});
+
+test("Nuzlocke aceita geração e primeiro tipo manual, retém resultado e bloqueia poderes", { timeout: 20000 }, async (t) => {
+  const page = await newPage(t);
+  const powers = page.locator(".pk-power-settings");
+  await powers.locator("summary").click();
+  await powers.getByRole("checkbox", { name: "Ativar itens especiais" }).check();
+  await action(powers, "Aplicar configuração de itens").click();
+  await selectChallenge(page, "Nuzlocke");
+  await action(page, "Iniciar Nuzlocke").click();
+  const inventory = page.locator(".pk-inventory").first();
+  await inventory.locator("summary").click();
+  const items = await inventory.getByRole("button", { name: /^Usar / }).all();
+  assert.equal(items.length, 6);
+  for (const item of items) assert.ok(await item.isDisabled());
+  await manual(page, 1);
+  assert.ok(await page.locator(".pk-manual select").nth(0).isDisabled());
+  assert.ok(await page.locator(".pk-manual select").nth(1).isEnabled());
+  await manual(page, null, "grass");
+  assert.ok(await page.locator(".pk-manual select").nth(1).isDisabled());
+  assert.equal((await snapshot(page)).round.result, "bulbasaur");
+  await page.reload();
+  await accept(page).waitFor();
+  assert.equal((await snapshot(page)).round.result, "bulbasaur");
+  assert.equal(await action(page, "Descartar rodada").count(), 0);
 });
