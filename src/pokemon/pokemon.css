@@ -261,26 +261,20 @@
 }
 
 /* The rim and hub share the themed sector palette. */
-.pk-page [data-theme="poke"], .pk-ball[data-ball="poke"] {
+.pk-page [data-theme="poke"] {
   --pk-accent: #be243a;
   --pk-rim: #922737;
   --pk-light: #fff2f1;
-  --pk-shell: #e83649;
-  --pk-mark: #fff4ee;
 }
-.pk-page [data-theme="great"], .pk-ball[data-ball="great"] {
+.pk-page [data-theme="great"] {
   --pk-accent: #28569b;
   --pk-rim: #10294f;
   --pk-light: #eaf1fb;
-  --pk-shell: #16366b;
-  --pk-mark: #c93649;
 }
-.pk-page [data-theme="ultra"], .pk-ball[data-ball="ultra"] {
+.pk-page [data-theme="ultra"] {
   --pk-accent: #87600b;
   --pk-rim: #35322b;
   --pk-light: #fff7e3;
-  --pk-shell: #363945;
-  --pk-mark: #ffce48;
 }
 .pk-page [data-theme="classic"] {
   --pk-accent: #52525b;
@@ -336,47 +330,6 @@
 }
 .pk-wheel-card[data-state="complete"] .wheel-center .pk-ball > span {
   background: #c8f3d9;
-}
-
-.pk-ball {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  inline-size: 100%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: max(2px, .085em) solid #171922;
-  overflow: hidden;
-  background: linear-gradient(180deg, var(--pk-shell) 0 45%, #171922 45% 56%, #fcfcfc 56% 84%, #d0d7e1 100%);
-  box-shadow: inset 0 .085em .12em #fff5;
-}
-.pk-ball > span {
-  z-index: 1;
-  width: 34%;
-  aspect-ratio: 1;
-  border: max(2px, .07em) solid #171922;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: inset 0 0 0 1px #b0bac8;
-}
-.pk-ball:is([data-ball="great"], [data-ball="ultra"])::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 55%;
-  background: var(--pk-mark);
-}
-.pk-ball[data-ball="great"]::before {
-  clip-path: polygon(0 0, 27% 0, 37% 86%, 13% 58%, 0 92%, 0 0, 73% 0, 100% 0, 100% 92%, 87% 58%, 63% 86%, 73% 0);
-}
-.pk-ball[data-ball="ultra"]::before {
-  clip-path: polygon(12% 0, 88% 0, 87% 100%, 68% 100%, 68% 40%, 32% 40%, 32% 100%, 13% 100%);
-}
-.pk-ball[data-ball="classic"] {
-  border: 3px solid #a1a1aa;
-  background: conic-gradient(#9c79e6 0 25%, #edb65e 25% 50%, #76bcab 50% 75%, #81a1f1 75%);
-}
-.pk-ball[data-ball="classic"] > span {
-  border-color: #71717a;
 }
 
 .pk-theme-settings {

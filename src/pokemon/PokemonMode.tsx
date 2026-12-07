@@ -35,7 +35,9 @@ import {
 } from "./appearance";
 import { pokemonAudio } from "./audio";
 import { createCapture, type CapturePhase } from "./capture";
-import { BallMark, PokemonAppearance } from "./PokemonAppearance";
+import { ActionIcon } from "../Icons";
+import { BallMark } from "../BallMark";
+import { PokemonAppearance } from "./PokemonAppearance";
 import { PokemonMenu } from "./PokemonMenu";
 import { PokemonReveal } from "./PokemonReveal";
 import { TrainerIdentity } from "./TrainerIdentity";
@@ -226,6 +228,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
   const [busy, setBusy] = createSignal(false);
   const [spinning, setSpinning] = createSignal<WheelStep>();
   let menu!: HTMLDialogElement;
+  const [menuOpen, setMenuOpen] = createSignal(false);
   let station!: HTMLElement;
   const [notice, setNotice] = createSignal("");
   const [analysisId, setAnalysisId] = createSignal<string>();
@@ -712,10 +715,16 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
     }}>
       <header class="pk-header">
         <h1 tabindex="-1" ref={(el) => queueMicrotask(() => el.focus())}><BallMark theme="poke" /> Modo Pokémon</h1>
-        <div class="pk-actions">
-          <button class="secondary-button" aria-haspopup="dialog" onClick={(event) => openDex({}, event.currentTarget)}>Pokédex</button>
-          <button class="secondary-button pk-menu-trigger" aria-haspopup="dialog" onClick={() => menu.showModal()}>Menu Pokémon</button>
-          <button class="text-button pk-return" disabled={busy()} onClick={props.close}>Voltar às roletas</button>
+        <div class="pk-header-actions">
+          <button class="pk-header-action pk-header-dex" aria-haspopup="dialog" aria-controls="pk-dex-dialog"
+            onClick={(event) => openDex({}, event.currentTarget)}><ActionIcon name="dex" />Pokédex</button>
+          <button class="pk-header-action pk-header-menu" aria-haspopup="dialog" aria-controls="pk-menu-dialog"
+            aria-expanded={menuOpen()} onClick={() => { menu.showModal(); setMenuOpen(true); }}>
+            <ActionIcon name={menuOpen() ? "close" : "menu"} />Menu Pokémon
+          </button>
+          <button class="pk-header-action pk-header-return" disabled={busy()} onClick={props.close}>
+            <ActionIcon name="back" />Voltar às roletas
+          </button>
         </div>
       </header>
       <Show when={storageError()}>
@@ -847,7 +856,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
         </section>
       </Show>
 
-      <PokemonMenu ref={(el) => menu = el} sections={{
+      <PokemonMenu ref={(el) => menu = el} closed={() => setMenuOpen(false)} sections={{
         challenge: <PokemonChallenges game={game()} disabled={locked()} presets={presets()} presetsError={presetsError()}
           save={updatePresets} start={(...args) => {
             if (!launch(...args)) return false;
@@ -865,7 +874,9 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
           <h3>Treinadores e equipes</h3>
           <For each={game().players}>{(target) =>
             <button class="secondary-button" aria-haspopup="dialog" disabled={locked()}
-              onClick={(event) => openTrainer({ kind: "edit", player: target }, event.currentTarget)}>Editar perfil de {target.name}</button>
+              onClick={(event) => openTrainer({ kind: "edit", player: target }, event.currentTarget)}>
+              Editar perfil de <TrainerIdentity name={target.name} profile={trainerFor(game(), target)} />
+            </button>
           }</For>
           <button class="secondary-button" aria-haspopup="dialog" onClick={(event) => openTrainer({ kind: "joint" }, event.currentTarget)}>Cartão da dinâmica</button>
           <button class="secondary-button" aria-haspopup="dialog" onClick={(event) => openTrainer({ kind: "save" }, event.currentTarget)}>Salvar dinâmica</button>
@@ -883,7 +894,9 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
           <button class="secondary-button" aria-haspopup="dialog" onClick={(event) => openDex({}, event.currentTarget)}>Abrir Pokédex</button>
           <For each={game().players}>{(target) =>
             <button class="secondary-button" aria-haspopup="dialog"
-              onClick={(event) => openAnalysis(target, event.currentTarget)}>Abrir análise de {target.name}</button>
+              onClick={(event) => openAnalysis(target, event.currentTarget)}>
+                Abrir análise de <TrainerIdentity name={target.name} profile={trainerFor(game(), target)} />
+              </button>
           }</For>
           <button class="secondary-button" aria-haspopup="dialog" onClick={(event) => openTrainer({ kind: "history" }, event.currentTarget)}>Equipes anteriores</button>
           <PokemonHistory game={game()} />
@@ -948,7 +961,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
             </Suspense>
           </ErrorBoundary>}</Show>
       </dialog>
-      <dialog ref={dexDialog} class="pk-dex" aria-labelledby="dex-title" onClose={closeDex}>
+      <dialog ref={dexDialog} id="pk-dex-dialog" class="pk-dex" aria-labelledby="dex-title" onClose={closeDex}>
         <header class="dex-shell-header">
           <h2 id="dex-title"><BallMark theme="poke" />Pokédex</h2>
           <button class="secondary-button" autofocus onClick={() => dexDialog.close()}>Fechar Pokédex</button>

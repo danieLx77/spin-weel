@@ -44,6 +44,10 @@ export function ActionIcon(props: {
     | "expand"
     | "collapse"
     | "undo"
+    | "back"
+    | "dex"
+    | "menu"
+    | "check"
     | "settings"
     | "presentation"
     | "weights"
@@ -61,6 +65,10 @@ export function ActionIcon(props: {
     teams: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm6-5a3 3 0 0 1 0 6M3 20v-2a6 6 0 0 1 12 0v2m3-6a5 5 0 0 1 3 4v2",
     expand: "M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5",
     collapse: "M3 8h5V3m8 0v5h5M8 21v-5H3m18 0h-5v5",
+    back: "M19 12H5m6-6-6 6 6 6",
+    dex: "M6 3h11l2 2v14a2 2 0 0 1-2 2H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm2 3h8v6H8Zm0 10h2m-1-1v2m5-1h2",
+    menu: "M4 6h16M4 12h16M4 18h16",
+    check: "m5 12 4 4L19 6",
     undo: "M9 4 4 9l5 5M4 9h10a6 6 0 0 1 0 12h-2",
     spin: "M20 7V3m0 0h-4m4 0-4 4a8 8 0 1 0 3 9",
     plus: "M12 5v14M5 12h14",

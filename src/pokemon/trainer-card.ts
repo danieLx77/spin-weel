@@ -1,6 +1,6 @@
 import { spriteRoot, types, type Pokemon } from "./catalog.ts";
 import { regionTheme, regions } from "./regions.ts";
-import { avatarFor, avatarPixels } from "./trainer-avatars.ts";
+import { avatarSize, getAvatarArt } from "./trainer-avatar-art.ts";
 import { trainerColor } from "./trainers.ts";
 import { formatBST, roster, type TrainerSnapshot } from "./trainer-history.ts";
 
@@ -119,13 +119,16 @@ export async function renderTrainerCard(record: TrainerSnapshot, page: CardPage,
     const accent = trainerColor(team.profile.color).value;
     fill("#ffffff", left, HEADER + 16, WIDTH - 36, HEIGHT - 27);
     fill(accent, left, HEADER + 16, 5, HEIGHT - 27);
-    const badge = avatarFor(team.profile.avatar);
-    const badgeTheme = regionTheme(badge.region ?? "volta");
-    fill(badgeTheme.tint, left + 20, 107, 68, 68);
-    for (const [x, y] of avatarPixels(badge)) fill(badgeTheme.accent, left + 34 + x * 5, 121 + y * 5, 5, 5);
+    const avatar = getAvatarArt(team.profile.avatar);
+    const avatarScale = 4;
+    const inset = (68 - avatarSize * avatarScale) / 2;
+    fill(avatar.tint, left + 20, 107, 68, 68);
+    for (const { x, y, width, color } of avatar.runs) {
+      fill(color, left + 20 + inset + x * avatarScale, 107 + inset + y * avatarScale, width * avatarScale, avatarScale);
+    }
     wrapped(team.profile.name, left + 103, 125, 25, 373);
     const favorite = team.profile.region ? regions[team.profile.region].name : "Sem região favorita";
-    text(`${badge.name} · ${favorite} · Tema ${regionTheme(record.theme).name}`, palette.ink, left + 103, 173, 13, 405);
+    text(`${avatar.name} · ${favorite} · Tema ${regionTheme(record.theme).name}`, palette.ink, left + 103, 173, 13, 405);
     fill(palette.tint, left + 20, 192, WIDTH - 76, 34);
     text(`${team.pokemon.length}/${record.capacity} Pokémon  |  BST total ${formatBST(team.bst.total)}  |  BST médio ${formatBST(team.bst.average)}`,
       palette.ink, left + 29, 214, 14, WIDTH - 94);

@@ -54,6 +54,7 @@ import {
   prepareWheelSound,
   setWheelVolume,
 } from "./sound";
+import { BallMark } from "./BallMark";
 import { WheelIcon, GridIcon, ActionIcon } from "./Icons";
 import { Wheel as WheelVisual, type WheelHandle } from "./Wheel";
 type Session = { id: string; name: string; wheelIds: string[] };
@@ -959,7 +960,7 @@ function App() {
           <ActionIcon name="plus" /> Nova roleta
         </button>
         <button class="secondary-button pokemon-entry" ref={pokemonEntry} disabled={spinning()} onClick={() => changeExperience(true)}>
-          <WheelIcon /> Modo Pokémon
+          <BallMark theme="poke" /> Modo Pokémon
         </button>
         <div class="nav-heading">
           MINHAS ROLETAS{" "}

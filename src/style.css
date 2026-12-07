@@ -2477,6 +2477,10 @@ summary:focus-visible {
   gap: 8px;
   margin-top: 8px;
 }
+.pokemon-entry .pk-ball {
+  inline-size: 19px;
+  flex: none;
+}
 .pokemon-loading {
   padding: 24px;
 }

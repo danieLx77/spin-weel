@@ -81,11 +81,11 @@ test("Draft persiste o sorteio em andamento, consulta a Pokédex e confirma exat
   const pendingChoice = await snapshot(page);
   await action(page, "Editar treinador: Jogador 1").click();
   const editor = page.getByRole("dialog", { name: "Editar treinador" });
-  await editor.getByRole("radio", { name: /^Red / }).check();
+  await editor.getByRole("radio", { name: "Great Ball", exact: true }).check();
   await action(editor, "Salvar perfil").click();
   await editor.waitFor({ state: "hidden" });
   assert.deepEqual((await snapshot(page)).round, pendingChoice.round);
-  assert.equal(await draft.locator(".pk-trainer-avatar").getAttribute("data-avatar"), "red");
+  assert.equal(await draft.locator(".pk-trainer-avatar").getAttribute("data-avatar"), "great-ball");
   const selected = await snapshot(page);
   await draft.getByRole("button", { name: "Ver Haunter na Pokédex" }).click();
   await modal(page).getByRole("heading", { name: "Haunter", exact: true }).waitFor();
