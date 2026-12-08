@@ -103,7 +103,7 @@ test("Draft persiste o sorteio em andamento, consulta a Pokédex e confirma exat
   });
   await page.context().setOffline(true);
   await page.reload();
-  assert.equal(await draft.getByRole("button", { name: "Escolher Haunter" }).getAttribute("aria-pressed"), "true");
+  assert.equal(await draft.getByRole("button", { name: "Selecionado: Haunter" }).getAttribute("aria-pressed"), "true");
   assert.ok(await action(page, "Normal").isDisabled());
   await action(page, "Confirmar escolha").click();
   assert.equal((await snapshot(page)).round.result, "haunter");

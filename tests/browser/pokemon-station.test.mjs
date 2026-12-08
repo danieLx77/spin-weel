@@ -71,7 +71,7 @@ test("estação é responsiva, mantém a etapa ativa e permite trocar o tema sem
   const page = await open(t);
   await button(page, "Normal").click();
   const wheels = page.locator(".pk-wheel-card:visible");
-  for (const width of [320, 375, 430, 768, 1024, 1280, 1440, 1920]) {
+  for (const width of [320, 375, 430, 768, 1024, 1280, 1366, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Overflow em ${width}px`);
     assert.equal(await wheels.count(), width <= 800 ? 1 : 3);
@@ -174,8 +174,70 @@ test("a entrada tradicional reutiliza a Poké Ball e os controles têm ícones e
   await page.getByRole("heading", { name: "Modo Pokémon", exact: true }).locator('.pk-ball[data-ball="poke"]').waitFor();
   await page.setViewportSize({ width: 320, height: 800 });
   const actions = page.locator(".pk-header-actions button");
+  assert.ok(await actions.evaluateAll((buttons) => {
+    const color = getComputedStyle(document.querySelector(".pk-header h1")).color;
+    return buttons.every((control) =>
+      getComputedStyle(control).color === color && getComputedStyle(control.querySelector("svg")).color === color);
+  }));
   assert.deepEqual(await actions.evaluateAll((buttons) => buttons.map((control) => [
     control.getBoundingClientRect().height,
     control.querySelector("svg")?.getAttribute("aria-hidden"),
   ])), [[44, "true"], [44, "true"], [44, "true"]]);
+});
+
+test("rótulos radiais preservam o setor e só se reorientam após o giro ou ao restaurar o resultado", async (t) => {
+  const page = await open(t);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    const paints = new WeakMap();
+    window.wheelPaints = paints;
+    const clear = CanvasRenderingContext2D.prototype.clearRect;
+    const fill = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+      paints.set(this.canvas, []);
+      return clear.apply(this, args);
+    };
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y, maxWidth) {
+      const labels = paints.get(this.canvas);
+      if (labels) {
+        const { a, b } = this.getTransform();
+        labels.push({ text, x, a, b });
+      }
+      return fill.call(this, text, x, y, maxWidth);
+    };
+  });
+  await page.reload();
+  const wheel = page.locator('[data-step="generation"] canvas');
+  const read = () => wheel.evaluate((canvas) => {
+    const labels = window.wheelPaints.get(canvas);
+    const rotation = new DOMMatrix(getComputedStyle(canvas).transform);
+    return {
+      labels,
+      baselines: labels.map(({ a, b }) => rotation.a * a + rotation.c * b),
+      anchors: labels.map(({ a, b, x }) => [Math.round(a * x), Math.round(b * x)]),
+      pointer: labels.map(({ a, b, x }) => [
+        Math.round((rotation.a * a + rotation.c * b) * x),
+        Math.round((rotation.b * a + rotation.d * b) * x),
+      ]),
+    };
+  });
+  const initial = await read();
+  assert.equal(initial.labels.length, 9);
+  assert.ok(initial.baselines.every((cosine) => cosine >= -0.00001));
+  await button(page, "Girar geração").click();
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('[data-step="generation"] .is-spinning canvas');
+    return canvas?.style.transform !== "rotate(0deg)" && canvas;
+  });
+  assert.deepEqual((await read()).labels, initial.labels);
+  await page.locator('[data-step="generation"][data-state="complete"]').waitFor();
+  const settled = await read();
+  assert.ok(settled.baselines.every((cosine) => cosine >= -0.00001));
+  assert.deepEqual(settled.anchors, initial.anchors);
+  const result = await page.locator('[data-step="generation"] .pk-wheel-result').textContent();
+  const picked = settled.labels.findIndex(({ text }) => text === result);
+  assert.ok(picked >= 0);
+  assert.deepEqual(settled.pointer[picked], [0, -427]);
+  await page.reload();
+  assert.deepEqual(await read(), settled);
 });

@@ -70,7 +70,7 @@ export function PokemonTeams(props: {
               <TrainerAvatar id={profile().avatar} />
               <label>
                 <span class="sr-only">Nome do jogador {index() + 1}</span>
-                <input value={player.name} maxLength={60} disabled={props.busy} onChange={(event) => {
+                <input title={player.name} value={player.name} maxLength={60} disabled={props.busy} onChange={(event) => {
                   const name = event.currentTarget.value.trim();
                   event.currentTarget.value = name || player.name;
                   if (name && name !== player.name && !props.rename(player.id, name)) event.currentTarget.value = player.name;
@@ -84,31 +84,33 @@ export function PokemonTeams(props: {
             </div>
             <div class="pk-team-meta">
               <Show when={active()}>
-                <p class="pk-active-label"><ActionIcon name="spin" />Jogador da rodada</p>
+                <p class="pk-active-label">Jogador da rodada</p>
               </Show>
-              <Show when={profile().region}>{(region) => <p class="muted pk-favorite-region">Região favorita · {regions[region()].name}</p>}</Show>
+              <Show when={profile().region}>{(region) => <p class="muted pk-favorite-region">Região favorita <strong>{regions[region()].name}</strong></p>}</Show>
             </div>
-            <ul class="pk-roster" aria-label={`Pokémon de ${player.name}`}>
-              <For each={player.team}>{(member) => (
-                <li>
-                  <button class="pk-roster-pokemon" aria-haspopup="dialog" aria-label={`Ver ${byPokemonId.get(member.pokemonId)!.name} na Pokédex`}
-                    onClick={(event) => props.openDex(byPokemonId.get(member.pokemonId)!, event.currentTarget)}>
-                    <PokemonImage pokemon={byPokemonId.get(member.pokemonId)!} size={52} />
-                    <span>{byPokemonId.get(member.pokemonId)!.name}</span>
-                  </button>
-                </li>
-              )}</For>
-              <For each={Array.from({ length: Math.min(6, props.game.teamSize) - Math.min(6, player.team.length) })}>{() =>
-                <li class="pk-empty-team" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M3 12h6m6 0h6" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                </li>
-              }</For>
-            </ul>
-            <Show when={!player.team.length}><span class="sr-only">Equipe vazia</span></Show>
+            <div class="pk-roster-frame">
+              <ul class="pk-roster" aria-label={`Pokémon de ${player.name}`}>
+                <For each={player.team}>{(member) => (
+                  <li>
+                    <button class="pk-roster-pokemon" aria-haspopup="dialog" aria-label={`Ver ${byPokemonId.get(member.pokemonId)!.name} na Pokédex`}
+                      onClick={(event) => props.openDex(byPokemonId.get(member.pokemonId)!, event.currentTarget)}>
+                      <PokemonImage pokemon={byPokemonId.get(member.pokemonId)!} size={52} />
+                      <span>{byPokemonId.get(member.pokemonId)!.name}</span>
+                    </button>
+                  </li>
+                )}</For>
+                <For each={Array.from({ length: Math.min(6, props.game.teamSize) - Math.min(6, player.team.length) })}>{() =>
+                  <li class="pk-empty-team" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M3 12h6m6 0h6" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  </li>
+                }</For>
+              </ul>
+              <Show when={!player.team.length}><span class="sr-only">Equipe vazia</span></Show>
+            </div>
             <div class="pk-actions pk-team-actions">
               <button id={`trainer-edit-${player.id}`} class="secondary-button" aria-haspopup="dialog"
                 aria-label={`Editar treinador: ${player.name}`} disabled={props.busy} onClick={(event) => props.openTrainer({ kind: "edit", player }, event.currentTarget)}><ActionIcon name="settings" />Editar treinador</button>

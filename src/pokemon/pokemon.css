@@ -206,6 +206,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.pk-bst-label { white-space: nowrap; }
 .pk-member p {
   font-size: 12px;
 }
