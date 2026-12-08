@@ -92,15 +92,18 @@ function PokemonWheel(props: {
   };
   return (
     <section class="pk-wheel-card" data-theme={props.theme} data-state={state()} data-step={props.step}>
-      <h3>{name()}</h3>
-      <span class="pk-wheel-result">{props.selected || props.disabledText}</span>
-      <span class="pk-wheel-status">
-        <Show when={state() === "ready"}><ActionIcon name="spin" /></Show>
-        <Show when={state() === "complete"}><ActionIcon name="check" /></Show>
-        {props.stateText}
-      </span>
+      <div class="pk-wheel-heading">
+        <h3>{name()}</h3>
+        <span class="pk-wheel-status">
+          <Show when={state() === "complete"}><ActionIcon name="check" /></Show>
+          {props.stateText}
+        </span>
+      </div>
+      <Show when={props.selected || props.disabledText}>
+        <span class="pk-wheel-result">{props.selected || props.disabledText}</span>
+      </Show>
       <div class="pk-wheel-display" classList={{ "pk-wheel-concealed": props.concealed }}>
-        <Wheel name={name()} options={props.options} duration={2000} largeLabels selectedId={props.selectedId}
+        <Wheel name={name()} options={props.options} duration={2000} largeLabels uprightLabels selectedId={props.selectedId}
           reduced={props.reduced} still={props.reduced} mystery={false}
           hideLabels={props.step === "result" && props.options.length > 24}
           appearance={appearance()} center={props.theme === "classic" ? undefined : <BallMark theme={props.theme} />}
@@ -108,6 +111,7 @@ function PokemonWheel(props: {
           register={props.register} onSpin={props.spin} />
       </div>
       <button class="secondary-button" disabled={props.busy || !props.active || !props.options.length} onClick={props.spin}>
+        <Show when={state() === "ready" || state() === "spinning"}><ActionIcon name="spin" /></Show>
         Girar {name().toLowerCase()}
       </button>
     </section>
@@ -744,9 +748,12 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
           <div class="pk-section-heading pk-round-heading">
             <div>
               <h2 id="pk-round-title" tabindex="-1">Vez de <TrainerIdentity name={actor().name} profile={trainerFor(game(), actor())} /></h2>
-              <p class="pk-round-meta"><strong>{challenges[challenge()?.id ?? "classic"].name}</strong>
+              <div class="pk-round-meta"><strong>{challenges[challenge()?.id ?? "classic"].name}</strong>
                 <Show when={player()}>{(target) => <span>{target().team.length}/{game().teamSize} na equipe</span>}</Show>
-              </p>
+                <Show when={challenge()?.settings.draft}>{(count) =>
+                  <span class="pk-round-rule">Até {count()} candidatos nas rodadas normais</span>}
+                </Show>
+              </div>
               <p class="pk-status" role="status">{busy() ? "Sorteio em andamento…" : stageText()}</p>
             </div>
             <div class="pk-actions">

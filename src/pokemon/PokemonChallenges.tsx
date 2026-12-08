@@ -257,7 +257,6 @@ export function ChallengeRoundInfo(props: {
       <Show when={props.view.fixedGeneration}>{(generation) => <span>Geração fixa · {generations[generation() - 1].name}</span>}</Show>
       <Show when={props.view.fixedType}>{(type) => <span>Tipo fixo · <TypeTag type={type()} /></span>}</Show>
       <Show when={state().mirror}>{(round) => <span>Combinação compartilhada · {round().confirmed.length}/{round().participants.length} confirmados</span>}</Show>
-      <Show when={state().settings.draft}><span>Até {state().settings.draft} candidatos nas rodadas normais</span></Show>
       <Show when={state().settings.little}><span>Primeiro estágio com evolução</span></Show>
       <Show when={state().settings.category !== "any"}>
         <span>{state().settings.category === "both" ? "Lendários e míticos" : state().settings.category === "legendary" ? "Somente lendários" : "Somente míticos"}</span>

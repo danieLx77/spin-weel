@@ -4,6 +4,7 @@ import { prepareWheelSound, playWheelClick } from "./sound";
 import { createEffect, onCleanup, onMount, type JSX } from "solid-js";
 import { spinProgress, labelColor } from "./logic.mjs";
 import { runSpin } from "./spin-clock.mjs";
+import { radialLabelFlipped } from "./wheel-labels.mjs";
 import { pointerDeflection } from "./pointer-motion.mjs";
 export type WheelOption = { id: string; label: string; color: string; weight?: number };
 export type WheelHandle = { spin: (index: number) => Promise<boolean> };
@@ -20,6 +21,7 @@ export function Wheel(props: {
   tick?: () => void;
   still?: boolean;
   largeLabels?: boolean;
+  uprightLabels?: boolean;
   selectedId?: string | null;
   disabled: boolean;
   onSpin: () => void;
@@ -36,6 +38,7 @@ export function Wheel(props: {
   let previousAppearance: WheelAppearance | undefined;
   let finish: ((completed: boolean) => void) | undefined;
   let cancelSpin: (() => void) | undefined;
+  let paintedLabelAngle = 0;
   createEffect(() => {
     const options = props.options;
     const mystery = props.mystery;
@@ -57,6 +60,10 @@ export function Wheel(props: {
     previousHideLabels = hideLabels;
     previousOptions = options;
     previousAppearance = appearance;
+    paint(options, mystery, hideLabels, appearance);
+  });
+  function paint(options: WheelOption[], mystery: boolean, hideLabels: boolean | undefined, appearance: WheelAppearance | undefined) {
+    paintedLabelAngle = angle;
     const ctx = canvas.getContext("2d")!;
     canvas.width = canvas.height = 1000;
     ctx.clearRect(0, 0, 1000, 1000);
@@ -85,11 +92,13 @@ export function Wheel(props: {
       if (!hideLabels && options.length <= 60 && slice >= 0.045) {
         ctx.save();
         ctx.translate(500, 500);
-        ctx.rotate(start + slice / 2);
+        const midpoint = start + slice / 2;
+        const flipped = props.uprightLabels && radialLabelFlipped(midpoint, angle);
+        ctx.rotate(midpoint + (flipped ? Math.PI : 0));
         ctx.fillStyle = labelColor(color);
         const size = options.length > 24 ? 23 : options.length > 12 ? 30 : 40;
         ctx.font = `700 ${props.largeLabels ? size * 1.7 : size}px system-ui`;
-        ctx.textAlign = "right";
+        ctx.textAlign = flipped ? "left" : "right";
         ctx.textBaseline = "middle";
         ctx.fillText(
           mystery
@@ -97,7 +106,7 @@ export function Wheel(props: {
             : o.label.length > 19
               ? o.label.slice(0, 18) + "…"
               : o.label,
-          427,
+          flipped ? -427 : 427,
           0,
           props.largeLabels ? 286 : 330,
         );
@@ -120,7 +129,12 @@ export function Wheel(props: {
       ctx.lineWidth = 2;
       ctx.stroke();
     });
-  });
+  }
+  function settleLabels() {
+    if (props.uprightLabels && !props.hideLabels && angle !== paintedLabelAngle) {
+      paint(props.options, props.mystery, props.hideLabels, props.appearance);
+    }
+  }
   createEffect(() => {
     const selected = props.selectedId;
     if (!canvas || busy || selected === undefined) return;
@@ -128,6 +142,7 @@ export function Wheel(props: {
     const index = options.findIndex((option) => option.id === selected);
     angle = index < 0 ? 0 : weightedRotation(0, index, options) % 360;
     canvas.style.transform = `rotate(${angle}deg)`;
+    settleLabels();
   });
   onMount(() =>
     props.register({
@@ -171,6 +186,7 @@ export function Wheel(props: {
             },
             onComplete: () => {
               angle = to % 360;
+              settleLabels();
               canvas.style.transform = `rotate(${angle}deg)`;
               pointer.style.transform = "translateX(-50%) rotate(0deg)";
               frame.classList.remove("is-spinning");

@@ -37,7 +37,7 @@ export function PokemonCard(props: { pokemon: Pokemon; showBST?: boolean }) {
       <div>
         <strong>{props.pokemon.name}</strong>
         <p class="muted">{dexNumber(props.pokemon)} · {generations[props.pokemon.generation - 1].name}
-          <Show when={props.showBST}> · <b>BST {getBST(props.pokemon.id)}</b></Show>
+          <Show when={props.showBST}> · <b class="pk-bst-label">BST {getBST(props.pokemon.id)}</b></Show>
         </p>
         <div class="pk-tags"><For each={props.pokemon.types}>{(type) => <TypeTag type={type} />}</For></div>
       </div>

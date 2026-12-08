@@ -27,7 +27,7 @@ export function PokemonDraft(props: {
             <PokemonCard pokemon={pokemon} showBST />
             <div class="pk-actions">
               <button type="button" class="secondary-button" aria-pressed={props.choice === id}
-                aria-label={`Escolher ${pokemon.name}`} onClick={() => props.choose(id)}>
+                aria-label={props.choice === id ? `Selecionado: ${pokemon.name}` : `Escolher ${pokemon.name}`} onClick={() => props.choose(id)}>
                 <Show when={props.choice === id} fallback="Escolher"><ActionIcon name="check" />Selecionado</Show>
               </button>
               <button type="button" class="text-button" aria-haspopup="dialog" aria-label={`Ver ${pokemon.name} na Pokédex`}
