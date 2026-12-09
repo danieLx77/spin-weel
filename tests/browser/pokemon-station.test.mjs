@@ -125,11 +125,14 @@ test("captura ocupa a estação, permite pular e mantém o resultado depois de r
   await manual.getByRole("combobox", { name: "Tipo" }).selectOption("grass");
   const skip = button(page, "Pular animação");
   await skip.waitFor();
+  const led = page.locator(".pk-capture-ball .pk-ball > span");
+  assert.equal(await led.evaluate((element) => getComputedStyle(element, "::after").animationName), "pk-capture-led");
   assert.equal(await page.locator(".pk-wheel-card:visible").count(), 0);
   await skip.focus();
   await page.keyboard.press("Enter");
   const confirm = button(page, "Adicionar à equipe");
   assert.equal(await confirm.evaluate((el) => el === document.activeElement), true);
+  assert.equal(await led.count(), 0);
   const result = JSON.parse(await saved(page)).round.result;
   await page.reload({ waitUntil: "domcontentloaded" });
   await confirm.click();

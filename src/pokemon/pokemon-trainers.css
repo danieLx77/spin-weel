@@ -215,8 +215,22 @@
   .pk-trainer-preview { padding: 9px 12px; }
   .pk-avatar-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-.pk-card-preview { display: block; width: 100%; height: auto; margin-block: 1rem; border-radius: 0.6rem; border: 1px solid var(--pk-line); }
-.pk-download { display: inline-block; text-decoration: none; }
+.pk-card-controls { align-items: flex-end; }
+.pk-card-controls :is(select, .pk-download) { min-block-size: 44px; }
+.pk-card-controls select { max-inline-size: 100%; }
+.pk-card-controls .pk-download { text-decoration: none; }
+.pk-download > svg { width: 16px; height: 16px; flex: none; }
+.pk-card-pagination { margin-block-start: .75rem; }
+.pk-card-preview {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: max(22rem, 60dvh);
+  margin: 1rem auto;
+  border-radius: .6rem;
+  border: 1px solid var(--pk-line);
+}
 .pk-trainer-records, .pk-snapshot-teams, .pk-card-members-grid { list-style: none; padding-inline-start: 0; }
 .pk-trainer-record, .pk-card-members { border: 1px solid var(--pk-line); border-radius: 0.75rem; padding: 0.8rem; margin-block: 0.8rem; }
 .pk-snapshot-teams li { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-block: 0.3rem; }
