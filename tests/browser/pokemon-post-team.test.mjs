@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import { openMenuSection, closeMenu } from "./pokemon-menu.mjs";
@@ -227,12 +228,13 @@ test("write failure preserves the pending operation and inventory", async (t) =>
 });
 
 test("normal automatic flow uses each configured speed and changes only future spins", { timeout: 35000 }, async (t) => {
-  const speeds = ["fast", "normal", "immersive", "slow"];
+  const speeds = ["fast", "normal", "immersive", "slow", "slow-switch"];
   const pages = await Promise.all(speeds.map(() => setup(t, { completed: false, reducedMotion: "no-preference" })));
   await Promise.all(pages.map(async (page, index) => {
     const speed = speeds[index];
+    const changing = speed === "slow-switch";
     await openMenuSection(page, "Aparência e experiência");
-    await page.getByLabel("Velocidade das roletas").selectOption(speed);
+    await page.getByLabel("Velocidade das roletas").selectOption(changing ? "slow" : speed);
     await closeMenu(page);
     await page.evaluate(() => {
       const samples = [];
@@ -249,14 +251,14 @@ test("normal automatic flow uses each configured speed and changes only future s
       }
     });
     await button(page, "Sortear automaticamente").click();
-    if (speed === "slow") {
+    if (changing) {
       await openMenuSection(page, "Aparência e experiência");
       await page.getByLabel("Velocidade das roletas").selectOption("fast");
       await closeMenu(page);
     }
     await button(page, "Adicionar à equipe").waitFor({ timeout: 28000 });
     const durations = { fast: 1500, normal: 3000, immersive: 5000, slow: 8000 };
-    const expected = speed === "slow" ? [8000, 1500, 1500] : Array(3).fill(durations[speed]);
+    const expected = changing ? [8000, 1500, 1500] : Array(3).fill(durations[speed]);
     const actual = await page.evaluate(() => window.automaticSpins);
     t.diagnostic(`${speed}: ${JSON.stringify(actual)}`);
     assert.equal(actual.length, 3);
@@ -264,4 +266,36 @@ test("normal automatic flow uses each configured speed and changes only future s
       assert.ok(Math.abs(actual[step] - duration) < 450, `${speed} stage ${step}: ${actual[step]}ms`);
     }
   }));
+});
+
+test("final history and PNG export include a replacement and retain the original roster", async (t) => {
+  const page = await setup(t);
+  await button(page, "Iniciar fase de itens").click();
+  await button(page, "Usar Master Ball").first().click();
+  await page.getByLabel("Pokémon da equipe", { exact: true }).selectOption("original-1");
+  await page.getByLabel("Buscar substituto").fill("Squirtle");
+  await page.getByLabel("Substituto", { exact: true }).selectOption("squirtle");
+  await button(page, "Ver Squirtle na Pokédex").click();
+  await page.getByRole("heading", { name: "Squirtle", exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await button(page, "Confirmar substituição").click();
+  await button(page, "Finalizar dinâmica").click();
+  await openMenuSection(page, "Treinadores e equipes");
+  await button(page, "Salvar dinâmica").click();
+  await button(page, "Confirmar salvamento").click();
+  await page.getByText("Dinâmica salva em Equipes anteriores.", { exact: true }).waitFor();
+  const history = await page.evaluate(() => JSON.parse(localStorage.getItem("volta:pokemon:trainer-history:v1")));
+  const [record] = Array.isArray(history) ? history : history.records;
+  assert.deepEqual(record.postTeam.original.p0, ["bulbasaur"]);
+  assert.deepEqual(record.teams[0].pokemon, ["squirtle"]);
+  await page.keyboard.press("Escape");
+  await openMenuSection(page, "Pokédex, análises e histórico");
+  await button(page, "Equipes anteriores").click();
+  const dialog = page.getByRole("dialog", { name: "Equipes anteriores" });
+  await button(dialog, "Cartão conjunto").click();
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("link", { name: "Baixar PNG" }).click();
+  const image = await readFile(await (await download).path());
+  assert.equal(image.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.equal(image.readUInt32BE(16), 2400);
 });
