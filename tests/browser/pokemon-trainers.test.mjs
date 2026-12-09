@@ -161,6 +161,10 @@ test("cartões reais, modelos, Pokédex em modal aninhado, paginação e histór
   await button(page, "Cartão de treinador: Jogador 1").click();
   const solo = dialog(page, "Cartão de treinador");
   await readPNG(page, solo, 1200, 1138, "m6-cartao-incompleto.png");
+  const select = await solo.getByLabel("Modelo do cartão").boundingBox();
+  const download = await solo.getByRole("link", { name: "Baixar PNG" }).boundingBox();
+  assert.equal(download.height, select.height);
+  assert.ok(Math.abs(download.y - select.y) <= 1);
   assert.match(await solo.locator(".pk-card-members").textContent(), /BST total 318/);
   for (const style of ["classic", "modern", "regional"]) {
     await solo.getByLabel("Modelo do cartão").selectOption(style);

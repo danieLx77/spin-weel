@@ -1,8 +1,9 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
-import { cardFilename, cardPages, cardStyles, renderTrainerCard, type CardStyle } from "./trainer-card";
+import { cardFilename, cardPages, cardSize, cardStyles, renderTrainerCard, type CardStyle } from "./trainer-card";
 import { formatBST, roster, type TrainerSnapshot } from "./trainer-history";
 import { PokemonCard } from "./PokemonCard";
 import { TrainerIdentity } from "./TrainerIdentity";
+import { ActionIcon } from "../Icons";
 import type { Pokemon } from "./catalog";
 
 export type OpenTrainerDex = (pokemon: Pokemon, opener: HTMLButtonElement) => void;
@@ -43,18 +44,26 @@ export function TrainerCards(props: { record: TrainerSnapshot; playerId?: string
       <label>Modelo do cartão <select value={style()} onChange={(event) => setStyle(event.currentTarget.value as CardStyle)}>
         <For each={Object.entries(cardStyles)}>{([id, name]) => <option value={id}>{name}</option>}</For>
       </select></label>
-      <Show when={pages().length > 1}>
+      <Show when={image()}>
+        <a class="secondary-button pk-download" href={image()} download={cardFilename(props.record, props.playerId, pageIndex(), pages().length)}>
+          <ActionIcon name="download" />Baixar PNG
+        </a>
+      </Show>
+    </div>
+    <Show when={pages().length > 1}>
+      <div class="pk-actions pk-card-pagination" role="group" aria-label="Páginas do cartão">
         <button class="secondary-button" disabled={pageIndex() === 0} onClick={() => setPageIndex(pageIndex() - 1)}>Anterior</button>
         <span role="status">Página {pageIndex() + 1} de {pages().length}</span>
         <button class="secondary-button" disabled={pageIndex() + 1 === pages().length} onClick={() => setPageIndex(pageIndex() + 1)}>Próxima</button>
-      </Show>
-      <Show when={image()}>
-        <a class="secondary-button pk-download" href={image()} download={cardFilename(props.record, props.playerId, pageIndex(), pages().length)}>Baixar PNG</a>
-      </Show>
-    </div>
+      </div>
+    </Show>
     <Show when={error()}><p role="alert">{error()} <button class="text-button" onClick={() => setRetry(retry() + 1)}>Tentar de novo</button></p></Show>
-    <Show when={image()} fallback={<Show when={!error()}><p role="status">Preparando a prévia…</p></Show>}>
-      <img class="pk-card-preview" src={image()} alt={`Prévia do cartão ${cardStyles[style()]}, página ${pageIndex() + 1}`} />
+    <Show when={image() ? page() : undefined} keyed fallback={<Show when={!error()}><p role="status">Preparando a prévia…</p></Show>}>
+      {(current) => {
+        const { width, height } = cardSize(current);
+        return <img class="pk-card-preview" src={image()} width={width} height={height}
+          alt={`Prévia do cartão ${cardStyles[style()]}, página ${pageIndex() + 1}`} />;
+      }}
     </Show>
     <For each={page()?.sections}>{({ team, start, slots }) =>
       <section class="pk-card-members">
