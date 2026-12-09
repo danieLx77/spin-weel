@@ -93,6 +93,9 @@ test("PWA aquecida opera Draft, item, confirmação, desfazer, Pokédex, anális
   const manual = page.locator(".pk-manual");
   await manual.locator("summary").click();
   await manual.getByRole("combobox", { name: "Tipo" }).selectOption("ghost");
+  await page.evaluate(() => {
+    crypto.getRandomValues = (array) => { array.fill(0); return array; };
+  });
   await button(page, "Sortear automaticamente").click();
   const draft = page.getByRole("region", { name: /^Draft de/ });
   await button(draft, "Escolher Gastly").click();
