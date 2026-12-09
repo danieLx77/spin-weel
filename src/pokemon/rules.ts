@@ -1,3 +1,4 @@
+import type { PostTeam } from "./post-team.ts";
 import {
   allTypes, byPokemonId, generations, pokedex, starterTypes, types,
   type Pokemon, type PokemonType,
@@ -54,6 +55,7 @@ export type HistoryEntry = TeamMember & {
 };
 export type Game = {
   version: 1;
+  postTeam?: PostTeam;
   players: Player[];
   currentId: string;
   teamSize: number;
@@ -258,6 +260,14 @@ function validDrawReferences(game: Game) {
       if (use?.item === "cable" && use.trade) {
         owners.set(use.trade.offer, use.beneficiary);
         owners.set(use.trade.request, use.owner);
+      }
+    }
+  }
+  if (Array.isArray(game.postTeam?.uses)) {
+    for (const use of game.postTeam.uses) {
+      if (use?.item === "cable" && use.offer && use.request && use.target) {
+        owners.set(use.offer, use.target);
+        owners.set(use.request, use.owner);
       }
     }
   }

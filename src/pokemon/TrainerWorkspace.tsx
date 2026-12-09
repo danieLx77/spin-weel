@@ -100,7 +100,10 @@ export default function TrainerWorkspace(props: {
     <Show when={props.view.kind === "save"}>
       <p>{current().challenge} · {current().complete ? "Equipes completas" : "Equipes incompletas"}</p>
       <p>Serão registrados os perfis e os Pokémon confirmados até o momento.</p>
-      <button class="primary" disabled={readError} onClick={save}>Confirmar salvamento</button>
+      <Show when={current().postTeam && current().postTeam?.phase !== "completed"}>
+        <p>Finalize a dinâmica para registrar as equipes definitivas.</p>
+      </Show>
+      <button class="primary" disabled={readError || Boolean(current().postTeam && current().postTeam?.phase !== "completed")} onClick={save}>Confirmar salvamento</button>
     </Show>
     <Show when={props.view.kind === "history"}>
       <Show when={quarantine.length || repaired || readError}>

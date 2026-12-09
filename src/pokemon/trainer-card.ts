@@ -104,7 +104,8 @@ export async function renderTrainerCard(record: TrainerSnapshot, page: CardPage,
   fill(palette.ink, 0, 0, width, HEADER);
   fill(palette.accent, 0, HEADER - 5, width, 5);
   text(page.joint ? "Cartão da dinâmica" : "Cartão de treinador", "#ffffff", 26, 33, 23, width - 52, 800);
-  const status = record.complete ? "Equipes completas" : "Equipes incompletas";
+  const status = record.postTeam?.phase === "completed" ? "Dinâmica finalizada" :
+    record.postTeam || !record.complete ? "Dinâmica em andamento" : "Equipes completas";
   text(`${record.challenge}  ·  ${status}  ·  ${new Date(record.date).toLocaleDateString("pt-BR")}`, "#ffffff",
     26, 57, 13, width - 52);
   // Keep the motif away from the label, including at the narrowest output size.

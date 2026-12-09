@@ -268,9 +268,8 @@ test("Nuzlocke aceita geração e primeiro tipo manual, retém resultado e bloqu
   await openMenuSection(page, "Itens e poderes especiais");
   const inventory = page.locator(".pk-inventory").first();
   await inventory.locator("summary").click();
-  const items = await inventory.getByRole("button", { name: /^Usar / }).all();
-  assert.equal(items.length, 6);
-  for (const item of items) assert.ok(await item.isDisabled());
+  assert.equal(await inventory.getByText("Disponível após a formação de todas as equipes.").count(), 6);
+  assert.equal(await inventory.getByRole("button", { name: /^Usar / }).count(), 0);
   await closeMenu(page);
   await manual(page, 1);
   assert.ok(await page.locator(".pk-manual select").nth(0).isDisabled());

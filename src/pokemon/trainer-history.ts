@@ -18,6 +18,7 @@ export type TrainerSnapshot = {
   theme: RegionalTheme;
   capacity: number;
   complete: boolean;
+  postTeam?: Pick<NonNullable<Game["postTeam"]>, "phase" | "original" | "uses">;
   teams: { playerId: string; profile: TrainerProfile; pokemon: string[]; bst: { total: number; average: number | null } }[];
 };
 
@@ -25,7 +26,11 @@ export function snapshot(game: Game, theme: RegionalTheme, id: string, date: str
   const { challenge } = game;
   const rules = challenge && { id: challenge.id, settings: challenge.settings, types: challenge.types, generations: challenge.generations };
   return {
-    id, date, theme, complete: complete(game), capacity: game.teamSize,
+    id, date, theme,
+    ...(game.postTeam && { postTeam: structuredClone({
+      phase: game.postTeam.phase, original: game.postTeam.original, uses: game.postTeam.uses,
+    }) }),
+    complete: complete(game), capacity: game.teamSize,
     challenge: challenges[game.challenge?.id ?? "classic"].name,
     settings: structuredClone({ filters: game.filters, challenge: rules, powers: game.powers?.config }),
     teams: game.players.map((player) => {

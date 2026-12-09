@@ -14,6 +14,7 @@ export function Wheel(props: {
   name: string;
   reduced: boolean;
   duration: number;
+  immersiveMotion?: boolean;
   mystery: boolean;
   hideLabels?: boolean;
   appearance?: WheelAppearance;
@@ -152,6 +153,8 @@ export function Wheel(props: {
         busy = true;
         const from = angle,
           to = weightedRotation(from, index, props.options);
+        const immersive = props.immersiveMotion;
+        const still = props.still;
         // This animation is explicitly requested by the spin button. Reduced
         // motion softens the pointer response, not the spin itself.
         const sectors = sectorLayout(props.options);
@@ -171,13 +174,13 @@ export function Wheel(props: {
               };
             },
             onFrame: (t: number, now: number) => {
-              if (props.still) return;
-              angle = from + (to - from) * spinProgress(t);
+              if (still) return;
+              angle = from + (to - from) * (immersive ? 1 - (1 - t) ** 4 * (1 + 4 * t) : spinProgress(t));
               canvas.style.transform = `rotate(${angle}deg)`;
               const boundary = pinBoundary(angle, sectors);
               if (boundary !== previousBoundary && t < 1) {
-                (props.tick ?? playWheelClick)();
-                lastHit = now;
+                if (!immersive || now - lastHit >= 45) (props.tick ?? playWheelClick)();
+                if (!immersive || now - lastHit >= 45) lastHit = now;
                 previousBoundary = boundary;
               }
               const elapsed = now - lastHit;

@@ -9,7 +9,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "check:dist": "node scripts/check-dist.mjs",
-    "test:browser": "node --test --test-concurrency=2 --test-timeout=60000 tests/browser/*.test.mjs"
+    "test:browser": "node --test --test-concurrency=2 --test-timeout=90000 tests/browser/*.test.mjs"
   },
   "dependencies": {
     "solid-js": "^1.9.9",

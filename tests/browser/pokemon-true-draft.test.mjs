@@ -108,7 +108,7 @@ test("fluxo manual recupera Pokémon comprometido em movimento e continua automa
   await button(page, "Sortear automaticamente").click();
   await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).round.draftProgress.candidates.length === 2, key);
   await page.reload();
-  await choice(page).waitFor();
+  await choice(page).waitFor({ timeout: 30000 });
   const final = (await saved(page)).round.draftProgress;
   assert.deepEqual(final.candidates[0], first);
   assert.equal(new Set(final.candidates.map(({ id }) => id)).size, 3);

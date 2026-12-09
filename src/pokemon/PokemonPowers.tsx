@@ -1,15 +1,12 @@
-import { trainerFor } from "./trainers";
-import { TrainerIdentity } from "./TrainerIdentity";
 import { createEffect, createMemo, createSignal, For, Show, onCleanup } from "solid-js";
 import { byPokemonId, generations, types, type Pokemon, type PokemonType } from "./catalog";
 import { PokemonCard } from "./PokemonCard";
 import { defaultDexFilters, queryDex } from "./dex-query";
 import { defaultPowers, itemIds, items, MAX_ITEM_COUNT, type Item, type PowerConfig } from "./power-state";
 import {
-  canConfigurePowers, powerOptions, remaining, tradeIssue, tradeMembers, unavailable, usedCount,
+  canConfigurePowers, powerOptions, tradeIssue, tradeMembers,
 } from "./power-rules";
 import type { Game, Player } from "./rules";
-import { recipient } from "./challenge-rules";
 import "./pokemon-powers.css";
 
 export function ItemMark(props: { item: Item }) {
@@ -74,37 +71,11 @@ export function PowerSettings(props: { game: Game; disabled: boolean; apply: (co
       <fieldset class="pk-power-fields" disabled={props.disabled}>
         <legend class="sr-only">Configuração dos itens</legend>
         <PowerFields value={settings()} change={set} />
-        <p class="muted">Nuzlocke e aceitação obrigatória bloqueiam itens. Tipos e gerações fixos bloqueiam os itens que os escolheriam. No Mirror, a combinação em andamento é preservada.</p>
+        <p class="muted">Mirror, Rival e desafios com aceitação obrigatória bloqueiam itens. Atribuições fixas bloqueiam a Poké Flute ou o Town Map.</p>
         <Show when={!canConfigurePowers(props.game)}><p>A alteração das quantidades exige reiniciar a partida e o histórico.</p></Show>
         <button class="primary" onClick={() => props.apply(settings())}>Aplicar configuração de itens</button>
       </fieldset>
     </section>
-  );
-}
-
-export function PlayerInventory(props: {
-  game: Game; player: Player; disabled: boolean; open: (item: Item, button: HTMLButtonElement) => void;
-}) {
-  const reasons = createMemo(() => itemIds.map((item) => unavailable(props.game, props.player.id, item)));
-  return (
-    <details class="pk-inventory">
-      <summary>Inventário de <TrainerIdentity name={props.player.name} profile={trainerFor(props.game, props.player)} /></summary>
-      <ul>
-        <For each={itemIds}>{(item, index) => {
-          const left = () => remaining(props.game, props.player.id, item);
-          const used = () => usedCount(props.game, props.player.id, item);
-          const reason = () => props.disabled ? "Aguarde o fim da animação." : reasons()[index()];
-          return <li classList={{ "pk-item-ready": !reason() }}>
-            <div class="pk-item-line"><ItemMark item={item} /><strong>{items[item].name}</strong><span>{left()} restante{left() === 1 ? "" : "s"}</span></div>
-            <p>{items[item].effect}</p>
-            <Show when={used()}><p>{used()} usado{used() === 1 ? "" : "s"}</p></Show>
-            <Show when={reason()}><p class="muted">{reason()}</p></Show>
-            <button class="secondary-button" disabled={!!reason()} aria-haspopup="dialog"
-              onClick={(event) => props.open(item, event.currentTarget)}>Usar {items[item].name}</button>
-          </li>;
-        }}</For>
-      </ul>
-    </details>
   );
 }
 
@@ -289,30 +260,4 @@ export function PowerDialog(props: {
       )}</Show>
     </dialog>
   );
-}
-
-export function ContextPowers(props: {
-  game: Game; disabled: boolean; open: (owner: string, item: Item, button: HTMLButtonElement) => void;
-}) {
-  const ready = createMemo(() => {
-    if (!props.game.powers?.config.enabled || props.disabled) return [];
-    const target = recipient(props.game);
-    return itemIds.flatMap((item) => {
-      if (target && !unavailable(props.game, target.id, item)) return [{ item, owner: target, alternate: false }];
-      if (item !== "cable") return [];
-      const owner = props.game.players.find((player) => !unavailable(props.game, player.id, item));
-      return owner ? [{ item, owner, alternate: true }] : [];
-    });
-  });
-  return <Show when={ready().length}>
-    <div class="pk-context-items" role="group" aria-label="Itens disponíveis nesta etapa">
-      <span>Itens disponíveis</span>
-      <For each={ready()}>{({ item, owner, alternate }) =>
-        <button class="secondary-button" aria-haspopup="dialog"
-          onClick={(event) => props.open(owner.id, item, event.currentTarget)}>
-          <ItemMark item={item} />Usar {items[item].name}{alternate ? ` com ${owner.name}` : ""}
-        </button>
-      }</For>
-    </div>
-  </Show>;
 }

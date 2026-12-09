@@ -223,11 +223,20 @@ test("Link Cable atualiza as duas análises e a comparação permite escolher tr
   await photo(modal(page), "m5-comparacao.png");
   await closeAnalysis(page);
 
-  await button(page, "Usar Link Cable com Jogador 1").click();
-  const link = page.getByRole("dialog", { name: "Link Cable" });
-  await link.getByRole("combobox", { name: "Pokémon oferecido" }).selectOption({ label: "Bulbasaur" });
-  await link.getByRole("combobox", { name: "Equipe destinatária" }).selectOption("player-2");
-  await link.getByRole("combobox", { name: "Pokémon solicitado" }).selectOption({ label: "Charmander" });
+  await page.evaluate(() => {
+    const key = "volta:pokemon:v1";
+    const state = JSON.parse(localStorage.getItem(key));
+    state.teamSize = 1;
+    state.players[2].team = [{ drawId: "third-member", pokemonId: "squirtle", drawnType: "water" }];
+    localStorage.setItem(key, JSON.stringify(state));
+  });
+  await page.reload();
+  await button(page, "Iniciar fase de itens").click();
+  await button(page, "Usar Link Cable").first().click();
+  const link = page.locator(".pk-post-operation");
+  await link.getByLabel("Pokémon da equipe").selectOption({ label: "Bulbasaur" });
+  await link.getByLabel("Treinador destinatário").selectOption("player-2");
+  await link.getByLabel("Pokémon de Jogador 2").selectOption({ label: "Charmander" });
   await button(link, "Propor troca").click();
   await button(link, "Aceitar troca").click();
   const firstCard = button(page, "Cartão de treinador: Jogador 1");
@@ -238,10 +247,10 @@ test("Link Cable atualiza as duas análises e a comparação permite escolher tr
   await page.keyboard.press("Escape");
   await card.waitFor({ state: "hidden" });
   await openAnalysis(page);
-  assert.deepEqual((await figures(page).locator("dd").allTextContents()).slice(0, 3), ["1 / 6", "309", "309"]);
+  assert.deepEqual((await figures(page).locator("dd").allTextContents()).slice(0, 3), ["1 / 1", "309", "309"]);
   await closeAnalysis(page);
   await openAnalysis(page, 2);
-  assert.deepEqual((await figures(page).locator("dd").allTextContents()).slice(0, 3), ["1 / 6", "318", "318"]);
+  assert.deepEqual((await figures(page).locator("dd").allTextContents()).slice(0, 3), ["1 / 1", "318", "318"]);
 });
 
 test("análise funciona offline após carregamento e a matriz rola dentro do diálogo em 320 px", async (t) => {

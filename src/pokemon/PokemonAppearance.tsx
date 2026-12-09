@@ -1,12 +1,13 @@
 import { BallMark } from "../BallMark";
 import { For, Show } from "solid-js";
 import {
-  defaultAppearance, themes, themeIds, wheelNames, wheelSteps,
-  type Appearance, type CaptureSpeed, type ThemeId,
+  defaultAppearance, spinSpeeds, spinSpeedIds, themes, themeIds, wheelNames, wheelSteps,
+  type Appearance, type CaptureSpeed, type SpinSpeed, type ThemeId,
 } from "./appearance";
 
 export function PokemonAppearance(props: {
   value: Appearance;
+  reduced: boolean;
   disabled: boolean;
   globalSound: boolean;
   storageError: boolean;
@@ -16,6 +17,21 @@ export function PokemonAppearance(props: {
   return (
     <section class="pk-appearance">
       <h3>Aparência e experiência</h3>
+      <div class="pk-experience-controls">
+        <label>Velocidade das roletas
+          <select aria-label="Velocidade das roletas" value={props.value.spinSpeed} onChange={(event) =>
+            props.update({ ...props.value, spinSpeed: event.currentTarget.value as SpinSpeed })}>
+            <For each={spinSpeedIds}>{(speed) => (
+              <option value={speed} selected={props.value.spinSpeed === speed}>{spinSpeeds[speed].label} · {spinSpeeds[speed].duration / 1000} s por giro</option>
+            )}</For>
+          </select>
+        </label>
+        <p class="pk-status">
+          Só os giros: Normal até {spinSpeeds[props.value.spinSpeed].duration * 3 / 1000} s,
+          Draft até {spinSpeeds[props.value.spinSpeed].duration * 9 / 1000} s. Captura e transições têm duração própria.
+        </p>
+        <Show when={props.reduced}><p class="pk-status">O sistema está reduzindo os movimentos.</p></Show>
+      </div>
       <fieldset class="pk-settings-body" disabled={props.disabled}>
         <div class="pk-theme-settings">
           <For each={wheelSteps}>{(step) => (

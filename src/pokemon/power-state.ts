@@ -2,12 +2,12 @@ import type { Pokemon, PokemonType } from "./catalog.ts";
 import type { Game } from "./rules.ts";
 
 export const items = {
-  great: { name: "Great Ball", quantity: 2, effect: "Na revelação, sorteie uma segunda opção. No Draft, substitua um dos candidatos." },
-  master: { name: "Master Ball", quantity: 1, effect: "Antes de confirmar o Pokémon, escolha diretamente entre os elegíveis." },
-  repel: { name: "Repel", quantity: 1, effect: "Antes do sorteio final, vete um Pokémon elegível até o fim da rodada." },
-  flute: { name: "Poké Flute", quantity: 1, effect: "Depois da geração e antes da roleta de tipos, escolha um tipo permitido." },
-  map: { name: "Town Map", quantity: 1, effect: "Antes da roleta de gerações, escolha uma geração com candidatos." },
-  cable: { name: "Link Cable", quantity: 1, effect: "Entre rodadas, proponha uma troca. O destinatário decide neste dispositivo." },
+  great: { name: "Great Ball", quantity: 2, effect: "Sorteie uma alternativa e escolha se quer manter o Pokémon original." },
+  master: { name: "Master Ball", quantity: 1, effect: "Escolha um Pokémon elegível para substituir um membro da equipe." },
+  repel: { name: "Repel", quantity: 1, effect: "Sorteie um substituto obrigatório entre os Pokémon elegíveis." },
+  flute: { name: "Poké Flute", quantity: 1, effect: "Escolha um tipo e sorteie um substituto obrigatório desse tipo." },
+  map: { name: "Town Map", quantity: 1, effect: "Escolha uma geração e sorteie um substituto obrigatório dessa geração." },
+  cable: { name: "Link Cable", quantity: 1, effect: "Proponha uma troca. O outro treinador aceita ou recusa neste dispositivo." },
 } as const;
 
 export type Item = keyof typeof items;

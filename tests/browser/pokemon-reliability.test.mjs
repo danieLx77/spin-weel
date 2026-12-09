@@ -56,7 +56,7 @@ test("cache frio carrega a roleta tradicional e informa o módulo Pokémon indis
   await page.getByText("O Modo Pokémon não pôde ser carregado. Verifique a conexão e recarregue a página.", { exact: true }).waitFor();
 });
 
-test("PWA aquecida opera Draft, item, confirmação, desfazer, Pokédex, análise, histórico e PNG sem rede", { timeout: 55000 }, async (t) => {
+test("PWA aquecida opera Draft, confirmação, desfazer, Pokédex, análise, histórico e PNG sem rede", { timeout: 55000 }, async (t) => {
   const page = await open(t);
   const settings = page.locator(".pk-power-settings");
   await openMenuSection(page, "Itens e poderes especiais");
@@ -85,13 +85,9 @@ test("PWA aquecida opera Draft, item, confirmação, desfazer, Pokédex, anális
   await page.context().setOffline(true);
   await page.reload({ waitUntil: "domcontentloaded" });
 
-  const pack = page.locator(".pk-context-items");
-  await button(pack, "Usar Town Map").click();
-  const map = page.getByRole("dialog", { name: "Town Map" });
-  await map.getByRole("combobox").selectOption("1");
-  await button(map, "Confirmar uso").click();
   const manual = page.locator(".pk-manual");
   await manual.locator("summary").click();
+  await manual.getByRole("combobox", { name: "Geração" }).selectOption("1");
   await manual.getByRole("combobox", { name: "Tipo" }).selectOption("ghost");
   await page.evaluate(() => {
     crypto.getRandomValues = (array) => { array.fill(0); return array; };
@@ -105,7 +101,7 @@ test("PWA aquecida opera Draft, item, confirmação, desfazer, Pokédex, anális
   await button(page, "Desfazer última confirmação").click();
   assert.equal((await game(page)).players[0].team.length, 0);
   await button(page, "Adicionar à equipe").click();
-  assert.equal((await game(page)).powers.uses.length, 1);
+  assert.equal((await game(page)).powers.uses.length, 0);
   await button(page, "Ver Gastly na Pokédex").click();
   await dex.getByRole("heading", { name: "Gastly", exact: true }).waitFor();
   await closeDialog(page, "Pokédex");

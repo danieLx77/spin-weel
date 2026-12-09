@@ -85,26 +85,26 @@ Os dados dos desafios são uma extensão do progresso `volta:pokemon:v1`. As par
 
 ### Itens e poderes especiais
 
-O sistema começa desativado. Em **Menu Pokémon → Itens e poderes especiais**, ative os itens que deseja usar e aplique a configuração. Cada jogador recebe as mesmas quantidades iniciais e gasta apenas do próprio inventário. Cada quantidade aceita de zero a dez. Alterar a configuração depois de começar uma partida exige confirmar o reinício das equipes, do histórico e dos inventários. Os presets personalizados também podem guardar a configuração dos itens. Presets antigos e partidas anteriores abrem com os poderes desativados.
+Em **Menu Pokémon → Itens e poderes especiais**, ative os itens e ajuste de zero a dez usos por jogador. Os itens começam desativados. Durante a formação, o menu permite consultar os inventários. Com todas as equipes completas, escolha **Iniciar fase de itens** ou **Finalizar sem usar itens**.
 
-| Item | Usos padrão | Quando e como usar |
+| Item | Usos padrão | Efeito pós-equipe |
 | --- | ---: | --- |
-| **Great Ball** | 2 | Depois da revelação Normal, sorteie uma alternativa e escolha qual resultado manter. No Draft, selecione um candidato com alternativa elegível na combinação que o gerou. Uma segunda chance por rodada. |
-| **Master Ball** | 1 | Com geração e tipo definidos, pesquise e escolha qualquer elegível antes da revelação final, inclusive fora da lista apresentada pelo Draft. |
-| **Repel** | 1 | Vete uma identidade antes do giro de Pokémon ou do Draft. O conjunto precisa manter pelo menos um candidato. No Draft, o veto expira ao registrar o candidato atual. Fora dele, expira ao concluir ou descartar a rodada. |
-| **Poké Flute** | 1 | Depois da geração e antes de determinar o tipo, escolha entre os tipos que ainda têm candidatos. A roleta indica a escolha manual. |
-| **Town Map** | 1 | Antes de definir a geração, escolha uma geração com candidatos compatíveis com a rodada. |
-| **Link Cable** | 1 | Entre rodadas, ofereça um Pokémon confirmado em troca de outro. O destinatário aceita ou recusa no mesmo dispositivo. Só uma troca aceita consome o item. |
+| **Great Ball** | 2 | Sorteia uma alternativa. Escolha entre ela e o original. |
+| **Master Ball** | 1 | Escolha um substituto elegível. |
+| **Repel** | 1 | Sorteia um substituto obrigatório. |
+| **Poké Flute** | 1 | Escolha o tipo de um substituto sorteado. |
+| **Town Map** | 1 | Escolha a geração de um substituto sorteado. |
+| **Link Cable** | 1 | Proponha uma troca. O destinatário aceita ou recusa no mesmo dispositivo. |
 
-Abra o inventário no cartão do jogador. Consultar a Pokédex, abrir opções ou cancelar antes do efeito preserva os usos. Na Great Ball Normal, é possível cancelar antes de revelar a alternativa. Depois da revelação, é preciso concluir a escolha entre os dois resultados, que voltam após recarregar. No Draft, a troca de candidato e o consumo acontecem juntos na confirmação do item. A nova captura é animada quando um poder determina um Pokémon diferente; manter o resultado original aproveita a revelação já feita.
+O sorteio usa a equipe sem a vaga selecionada para calcular alternativas. Mirror, Rival e aceitação obrigatória bloqueiam os seis efeitos. A Poké Flute e o Town Map ficam bloqueados quando a atribuição de tipo ou geração já é fixa. Os outros desafios e filtros continuam a restringir a elegibilidade.
 
-**Compatibilidade.** Clássico e Draft aplicam os filtros da rodada. Monotype bloqueia a Poké Flute com tipo fixo. Regional bloqueia o Town Map com geração fixa. Rainbow, Little Cup e Legendary filtram as opções e revalidam as equipes após uma troca. Mirror preserva a combinação estabelecida até o fim da rodada compartilhada, e as trocas aguardam o intervalo. Em Rival, os itens de sorteio usam o inventário do destinatário e exigem a autorização dele. O Link Cable usa o inventário de quem propõe a troca. Nuzlocke e qualquer preset com aceitação obrigatória bloqueiam os seis itens. O Personalizado combina as mesmas validações das regras que estiverem ativas.
-
-O registro `volta:pokemon:v1` guarda configuração, operação pendente, vetos, escolhas e histórico de consumo no mesmo snapshot da partida. O contador individual é derivado desse histórico. Desfazer a última captura recupera o resultado da rodada com os itens já consumidos. Uma troca concluída estabelece um limite para desfazer capturas anteriores, protegendo os Pokémon já transferidos. O domínio fica em `power-rules.ts` e reutiliza a elegibilidade do M3. A interface fica em `PokemonPowers.tsx`. As operações funcionam offline após o primeiro carregamento do Modo Pokémon. A consulta à Pokédex segue o cache descrito abaixo.
+O progresso mantém os resultados comprometidos, os usos, as propostas pendentes e a equipe original. O Link Cable consome um uso de quem propõe quando o destinatário aceita. A Great Ball consome um uso ao sortear a alternativa, inclusive se o treinador mantiver o original. Uma operação antiga já aberta mantém suas regras ao recarregar. Após **Finalizar dinâmica**, salve o resultado em **Treinadores e equipes → Salvar dinâmica** para consultá-lo em **Equipes anteriores**.
 
 ### Aparência, captura e som
 
 Em **Aparência e experiência**, escolha individualmente o tema de cada roleta. O padrão é Poké Ball na geração, Great Ball (Super Ball) no tipo e Ultra Ball no Pokémon. A opção **Tradicional** recupera a aparência original da roda. Os temas alteram também os setores. A Super Ball usa azul-marinho `#16366B`, azul `#28569B`, vermelho `#C93649`, branco frio `#EAF1FB` e contorno `#10294F`. O tema Tradicional mantém as cores semânticas na roleta de tipos. Etiquetas e Pokédex usam as cores do catálogo em todos os temas. O botão central e os botões externos giram a etapa disponível e podem ser acionados pelo teclado.
+
+Em **Velocidade das roletas**, escolha **Rápida** (1,5 s), **Normal** (3 s), **Imersiva** (5 s, padrão) ou **Lenta** (8 s). A mudança vale no próximo giro e é salva separadamente da partida. A duração da captura tem seu próprio ajuste. Movimento reduzido do sistema prevalece sobre os tempos configurados.
 
 No modo Normal, a captura começa após a roleta de Pokémon. No modo Inicial, começa assim que a geração e o tipo definem o inicial, inclusive quando informados manualmente. A captura completa dura 3,4 s, a rápida dura 1,45 s e a opção desativada revela de imediato. **Pular animação** revela o mesmo Pokémon. Com a preferência de movimento reduzido do sistema, as roletas mostram o setor de destino ao fim da etapa e a captura é imediata. O cartão mostra o Pokémon, seus tipos, o jogador e a posição na equipe. Só **Adicionar à equipe** confirma o sorteio e passa a vez. Reabrir o modo ou recarregar durante a captura exibe o resultado já salvo para confirmação.
 

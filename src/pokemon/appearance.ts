@@ -26,7 +26,18 @@ export const themeIds = ["poke", "great", "ultra", "classic"] as const;
 export type ThemeId = typeof themeIds[number];
 export const captureDurations = { full: 3400, quick: 1450, off: 0 } as const;
 export type CaptureSpeed = keyof typeof captureDurations;
+export const spinSpeeds = {
+  fast: { label: "Rápida", duration: 1500 },
+  normal: { label: "Normal", duration: 3000 },
+  immersive: { label: "Imersiva", duration: 5000 },
+  slow: { label: "Lenta", duration: 8000 },
+} as const;
+export type SpinSpeed = keyof typeof spinSpeeds;
+export const spinSpeedIds = Object.keys(spinSpeeds) as SpinSpeed[];
+export const pokemonSpinDuration = (speed: SpinSpeed, reduced: boolean) => reduced ? 80 : spinSpeeds[speed].duration;
+
 export type Appearance = {
+  spinSpeed: SpinSpeed;
   wheels: Record<WheelStep, ThemeId>;
   capture: CaptureSpeed;
   sound: boolean;
@@ -35,7 +46,7 @@ export type Appearance = {
 };
 
 export function defaultAppearance(): Appearance {
-  return { wheels: { generation: "poke", type: "great", result: "ultra" }, capture: "full", sound: true, volume: 0.65 };
+  return { wheels: { generation: "poke", type: "great", result: "ultra" }, capture: "full", spinSpeed: "immersive", sound: true, volume: 0.65 };
 }
 
 export function readAppearance(raw: string | null): Appearance {
@@ -49,6 +60,7 @@ export function readAppearance(raw: string | null): Appearance {
     if (stored?.capture === "full" || stored?.capture === "quick" || stored?.capture === "off") {
       defaults.capture = stored.capture;
     }
+    if (stored?.spinSpeed && spinSpeedIds.includes(stored.spinSpeed)) defaults.spinSpeed = stored.spinSpeed;
     if (isRegion(stored?.region)) defaults.region = stored.region;
     if (typeof stored?.sound === "boolean") defaults.sound = stored.sound;
     if (typeof stored?.volume === "number" && Number.isFinite(stored.volume)) {
