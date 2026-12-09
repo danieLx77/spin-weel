@@ -16,7 +16,7 @@ export function PokemonDraft(props: {
         <div>
           <h3 id="pk-draft-title" tabindex="-1">Draft de <TrainerIdentity name={props.player} profile={props.trainer} /></h3>
           <p role="status">{props.ids.length < props.size
-            ? `A rodada tem ${props.ids.length} de ${props.size} candidatos configurados. Todos os elegíveis estão aqui.`
+            ? `A rodada tem ${props.ids.length} de ${props.size} candidatos. Os filtros e as regras limitaram o sorteio.`
             : `Escolha um dos ${props.ids.length} candidatos.`}</p>
         </div>
       </div>

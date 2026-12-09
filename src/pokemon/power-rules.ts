@@ -1,6 +1,6 @@
 import { allTypes, byPokemonId, type PokemonType } from "./catalog.ts";
 import {
-  canReceiveTrade, confirmTurn, draftIdentity, playableCombinations, recipient, resolveTurn, restoreChallengeGame,
+  canReceiveTrade, confirmTurn, draftCandidatePool, draftIdentity, playableCombinations, recipient, resolveTurn, restoreChallengeGame,
   sampleDraft, turnOptions, undoTurn,
 } from "./challenge-rules.ts";
 import { undoMatchesLastDraw, currentPlayer, type Game, type Round } from "./rules.ts";
@@ -44,21 +44,24 @@ export function canConfigurePowers(game: Game) {
   const view = turnOptions(game);
   return !game.history.length && !game.players.some(({ team }) => team.length) &&
     !game.powers?.uses.length && !game.powers?.operation && !game.challenge?.mirror &&
-    !game.round.result && !game.round.draft &&
+    !game.round.result && !game.round.draft && !game.round.draftProgress?.candidates.length &&
     (!game.round.generation || game.round.generation === view.fixedGeneration) &&
     (!game.round.type || game.round.type === view.fixedType);
 }
 
 const betweenRounds = (game: Game, view = turnOptions(game)) =>
-  !game.round.result && !game.round.draft && !game.round.powers && !game.challenge?.mirror &&
+  !game.round.result && !game.round.draft && !game.round.draftProgress?.candidates.length && !game.round.powers && !game.challenge?.mirror &&
   (!game.round.generation || game.round.generation === view.fixedGeneration) &&
   (!game.round.type || game.round.type === view.fixedType);
 
-export function greatAlternatives(game: Game) {
+export function greatAlternatives(game: Game, candidateId?: string) {
   const { draft, result } = game.round;
   const key = draft ? draftIdentity : powerIdentity;
   const occupied = new Set((draft ?? (result ? [result] : [])).map((id) => key(game, byPokemonId.get(id)!)));
-  return turnOptions(game).candidates.filter((pokemon) => !occupied.has(key(game, pokemon)));
+  const progress = game.round.draftProgress;
+  const slots = draft && progress ? progress.candidates.filter(({ id }) => !candidateId || id === candidateId) : undefined;
+  const pool = slots ? slots.flatMap((candidate) => draftCandidatePool(game, candidate)) : turnOptions(game).candidates;
+  return pool.filter((pokemon) => !occupied.has(key(game, pokemon)));
 }
 
 function vetoCandidates(game: Game) {
@@ -87,7 +90,7 @@ export function powerOptions(game: Game, item: Item): readonly string[] {
       .filter(({ generation }) => generation === game.round.generation).map(({ type }) => type))];
     case "master": return view.candidates.map(({ id }) => id);
     case "repel": return vetoCandidates(game).map(({ id }) => id);
-    case "great": return game.round.draft ?? [];
+    case "great": return (game.round.draft ?? []).filter((id) => greatAlternatives(game, id).length);
     case "cable": return [];
   }
 }
@@ -217,10 +220,14 @@ export function applyPower(game: Game, id: string, date: string, index?: (size: 
       });
     case "great": {
       if (!round.draft) return game;
-      const [alternative] = sampleDraft(greatAlternatives(game), 1, index, (pokemon) => draftIdentity(game, pokemon));
+      const [alternative] = sampleDraft(greatAlternatives(game, selection), 1, index, (pokemon) => draftIdentity(game, pokemon));
       if (!alternative) return game;
       const draft = round.draft.map((entry) => entry === selection ? alternative : entry);
-      return logUse({ ...game, round: { ...round, draft, choice: round.choice === selection ? undefined : round.choice, powers } },
+      const draftProgress = round.draftProgress && { ...round.draftProgress,
+        candidates: round.draftProgress.candidates.map((candidate) =>
+          candidate.id === selection ? { ...candidate, id: alternative } : candidate),
+      };
+      return logUse({ ...game, round: { ...round, draft, draftProgress, choice: round.choice === selection ? undefined : round.choice, powers } },
         operation, date, { before: { pokemon: round.draft }, after: { pokemon: draft } });
     }
   }

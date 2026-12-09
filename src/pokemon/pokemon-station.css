@@ -453,3 +453,25 @@
 .pk-page .pk-menu :focus-visible { outline-offset: 2px; }
 .pk-draw .pk-wheel-card .wheel-center { border-radius: 50%; }
 .pk-team-heading .muted { font-variant-numeric: tabular-nums; }
+
+.pk-draft-progress {
+  display: grid;
+  gap: .5rem;
+  margin-block: .75rem;
+}
+.pk-draft-progress > p { color: var(--pk-ink); font-weight: 650; }
+.pk-draft-progress > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pk-draft-progress li {
+  min-width: 0;
+  padding: .4rem .55rem;
+  border: 1px solid var(--pk-line);
+  border-radius: .5rem;
+  background: var(--pk-well);
+}

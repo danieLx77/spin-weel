@@ -31,12 +31,15 @@ export type Filters = Record<FilterFlag, boolean> & {
 };
 
 export type DrawMode = "starter" | "normal";
+export type DraftCandidate = { id: string; generation: number; type: PokemonType };
+export type DraftProgress = { candidates: DraftCandidate[]; automatic: boolean };
 export type Round = {
   mode: DrawMode | null;
   generation: number | null;
   type: PokemonType | null;
   result: string | null;
   draft?: string[];
+  draftProgress?: DraftProgress;
   choice?: string;
   powers?: RoundPowers;
 };

@@ -2,7 +2,7 @@ import { allTypes, byPokemonId, pokedex, type Pokemon, type PokemonType } from "
 import { randomIndex } from "../logic.mjs";
 import {
   availableDrawId, availableTypes, complete, confirmResult, currentPlayer, drawMode, eligiblePokemon, newRound, nextPlayerId,
-  resolveRound, restoreGame, undoResult, updateTeams, type DrawMode, type Game, type Player, type Round,
+  resolveRound, restoreGame, undoResult, updateTeams, type DraftCandidate, type DrawMode, type Game, type Player, type Round,
 } from "./rules.ts";
 import { isChallengeId, isChallengeSettings, type ChallengeId, type ChallengeSettings } from "./challenge-config.ts";
 import type { ChallengeProgress, Combination, SharedRound } from "./challenge-state.ts";
@@ -136,6 +136,14 @@ function poolFor(game: Game, player: Player, mode: DrawMode, pair: Combination) 
 }
 
 const combinationsCache = new WeakMap<Game, Map<DrawMode, Combination[]>>();
+function draftPool(game: Game, player: Player, mode: DrawMode, pair: Combination) {
+  const pool = withoutVeto(game, poolFor(game, player, mode, pair));
+  const previous = game.round.draftProgress?.candidates;
+  if (mode !== "normal" || !previous?.length || game.round.draft) return pool;
+  const excluded = new Set(previous.map(({ id }) => draftIdentity(game, byPokemonId.get(id)!)));
+  return pool.filter((pokemon) => !excluded.has(draftIdentity(game, pokemon)));
+}
+
 export function playableCombinations(game: Game, mode: DrawMode) {
   let byMode = combinationsCache.get(game);
   if (!byMode) {
@@ -149,7 +157,7 @@ export function playableCombinations(game: Game, mode: DrawMode) {
   const generations = shared ? [shared.generation] : game.filters.generations;
   const types = shared ? [shared.type] : game.filters.types;
   const combinations = player && !complete(game) ? generations.flatMap((generation) => types
-    .filter((type) => poolFor(game, player, mode, { generation, type }).length)
+    .filter((type) => draftPool(game, player, mode, { generation, type }).length)
     .map((type) => ({ generation, type }))) : [];
   byMode.set(mode, combinations);
   return combinations;
@@ -202,7 +210,7 @@ export function turnOptions(game: Game) {
   return {
     mode, generations: [...new Set(combinations.map((pair) => pair.generation))],
     types: [...new Set(combinations.filter((pair) => !generation || pair.generation === generation).map((pair) => pair.type))],
-    candidates: player && generation && type ? withoutVeto(game, poolFor(game, player, mode, { generation, type })) : [],
+    candidates: player && generation && type ? draftPool(game, player, mode, { generation, type }) : [],
     fixedGeneration: shared?.generation ?? (player && game.challenge.generations[player.id]),
     fixedType: shared?.type ?? (player && game.challenge.types[player.id]),
   };
@@ -231,7 +239,7 @@ export function resolveTurn(game: Game): Game {
 }
 
 export function setChallengeTarget(game: Game, target: string) {
-  if (!game.challenge || game.challenge.settings.rival !== "manual" || game.players.length <= 2 ||
+  if (!game.challenge || game.challenge.settings.rival !== "manual" || game.players.length <= 2 || game.round.draftProgress?.candidates.length ||
       (game.round.generation && !turnOptions(game).fixedGeneration) || game.round.type || game.round.result ||
       (target && !rivalTargets(game).some(({ id }) => id === target))) return game;
   return resolveTurn({ ...game, round: newRound(), challenge: { ...game.challenge, target: target || null } });
@@ -239,20 +247,64 @@ export function setChallengeTarget(game: Game, target: string) {
 
 export const draftSize = (game: Game) => turnMode(game) === "normal" ? game.challenge?.settings.draft ?? 0 : 0;
 
+export const trueDraftSize = (game: Game) => draftSize(game) ? 3 : 0;
+
+export function draftCandidatePool(game: Game, candidate: DraftCandidate) {
+  const player = recipient(game);
+  return player ? poolFor(game, player, "normal", candidate) : [];
+}
+
+function draftChoiceRound(game: Game, choice: string) {
+  const candidate = game.round.draftProgress?.candidates.find(({ id }) => id === choice);
+  if (!candidate) return game.round.draftProgress ? undefined :
+    turnOptions(game).candidates.some(({ id }) => id === choice) ? game.round : undefined;
+  if (!draftCandidatePool(game, candidate).some(({ id }) => id === choice)) return;
+  return { ...game.round, generation: candidate.generation, type: candidate.type };
+}
+
+function finishDraft(game: Game, candidates: DraftCandidate[]): Game {
+  return {
+    ...game, round: { ...game.round, result: null, draft: candidates.map(({ id }) => id),
+      draftProgress: { candidates, automatic: false } },
+  };
+}
+
+export function commitDraftSpin(game: Game, round: Round, automatic: boolean): Game {
+  const size = trueDraftSize(game);
+  if (!size || game.round.draft || game.round.result) return game;
+  const view = turnOptions(game);
+  const { generation, type, result } = round;
+  if (!generation || !view.generations.includes(generation)) return game;
+  if (game.round.generation && generation !== game.round.generation) return game;
+  if (type && (!game.round.generation || !view.types.includes(type))) return game;
+  if (game.round.type && type !== game.round.type) return game;
+  const progress = { candidates: game.round.draftProgress?.candidates ?? [], automatic };
+  const next = { ...game, round: { ...round, draftProgress: progress } };
+  if (!result) return resolveTurn(next);
+  if (!type || !view.candidates.some(({ id }) => id === result)) return game;
+  const candidates = [...progress.candidates, { id: result, generation, type }];
+  if (candidates.length === size) return finishDraft(next, candidates);
+  const fresh = resolveTurn({
+    ...next,
+    round: { ...newRound("normal"), draftProgress: { candidates, automatic } },
+  });
+  return playableCombinations(fresh, "normal").length ? fresh : finishDraft(next, candidates);
+}
+
 export function recordWheelResult(game: Game, round: Round, candidates?: string[]) {
   if (candidates?.length) return { ...game, round: { ...round, draft: candidates, result: null } };
   return resolveTurn({ ...game, round });
 }
 
 export function selectDraft(game: Game, choice: string) {
-  if (!game.round.draft?.includes(choice) || game.round.result || !turnOptions(game).candidates.some(({ id }) => id === choice)) return game;
+  if (!game.round.draft?.includes(choice) || game.round.result || !draftChoiceRound(game, choice)) return game;
   return { ...game, round: { ...game.round, choice } };
 }
 
 export function confirmDraftChoice(game: Game) {
   const { choice, result, draft } = game.round;
-  return choice && !result && draft?.includes(choice) && turnOptions(game).candidates.some(({ id }) => id === choice)
-    ? { ...game, round: { ...game.round, result: choice } } : game;
+  const selected = choice && !result && draft?.includes(choice) ? draftChoiceRound(game, choice) : undefined;
+  return selected && choice ? { ...game, round: { ...selected, result: choice } } : game;
 }
 
 export function roundProtected(game: Game) {
@@ -290,7 +342,7 @@ export function selectManualRound(game: Game, step: "generation" | "type", value
   const view = turnOptions(game);
   if (step === "generation") {
     if (value !== null && (typeof value !== "number" || !view.generations.includes(value))) return game;
-    return resolveTurn({ ...game, round: { ...newRound(game.round.mode), generation: value === null ? null : Number(value) } });
+    return resolveTurn({ ...game, round: { ...newRound(game.round.mode), draftProgress: game.round.draftProgress, generation: value === null ? null : Number(value) } });
   }
   const type = value === null ? null : view.types.find((entry) => entry === value);
   if (type === undefined) return game;
@@ -350,7 +402,7 @@ export function confirmTurn(game: Game, drawId: string, date: string): Game {
 export function undoTurn(game: Game): Game {
   if (!game.challenge) return undoResult(game);
   const last = game.history.at(-1);
-  if (!last?.challenge || game.round.result || game.round.draft || roundProtected(game)) return game;
+  if (!last?.challenge || game.round.result || game.round.draft || game.round.draftProgress?.candidates.length || roundProtected(game)) return game;
   const next = undoResult(game);
   if (next === game) return game;
   const { before, actorId } = last.challenge;
@@ -477,10 +529,50 @@ function validAssignments(map: unknown, valid: (value: unknown) => boolean) {
   return !!map && typeof map === "object" && !Array.isArray(map) && Object.values(map).every(valid);
 }
 
+function validDraftProgress(game: Game) {
+  const { draft, choice, result, draftProgress } = game.round;
+  if (!draftProgress || !trueDraftSize(game) || typeof draftProgress.automatic !== "boolean" ||
+      !Array.isArray(draftProgress.candidates) || draftProgress.candidates.length > trueDraftSize(game)) return false;
+  const candidates = draftProgress.candidates;
+  const identities = new Set<string>();
+  for (const candidate of candidates) {
+    if (!candidate || !game.filters.generations.includes(candidate.generation) || !game.filters.types.includes(candidate.type)) return false;
+    const pokemon = byPokemonId.get(candidate.id);
+    if (!pokemon || !draftCandidatePool(game, candidate).some(({ id }) => id === candidate.id)) return false;
+    const identity = draftIdentity(game, pokemon);
+    if (identities.has(identity)) return false;
+    identities.add(identity);
+  }
+  if (draft === undefined) return choice === undefined && candidates.length < trueDraftSize(game) &&
+    (result === null || !!game.round.powers?.master);
+  return Array.isArray(draft) && !!draft.length && !draftProgress.automatic &&
+    draft.length === candidates.length && draft.every((id, index) => id === candidates[index].id) &&
+    (choice === undefined || draft.includes(choice) || !!game.round.powers?.master) &&
+    (result === null || result === choice);
+}
+
+export function recoverDraftCycle(game: Game): Game {
+  const { round } = game;
+  if (!round.draftProgress || round.draft || round.result) return game;
+  const pairs = playableCombinations(game, "normal");
+  const last = round.draftProgress.candidates.at(-1);
+  if (!pairs.length && last) {
+    return finishDraft({ ...game, round: { ...round, generation: last.generation, type: last.type, powers: undefined } },
+      round.draftProgress.candidates);
+  }
+  if (round.generation && !pairs.some(({ generation }) => generation === round.generation)) {
+    return resolveTurn({ ...game, round: { ...round, generation: null, type: null, powers: undefined } });
+  }
+  if (round.type && !pairs.some(({ generation, type }) => generation === round.generation && type === round.type)) {
+    return resolveTurn({ ...game, round: { ...round, type: null, powers: undefined } });
+  }
+  return game;
+}
+
 export function restoreChallengeGame(raw: string | null): Game {
   return restoreGame(raw, (game) => {
     const { round, challenge } = game;
-    if (!challenge) return round.draft === undefined && round.choice === undefined &&
+    if (!challenge) return round.draftProgress === undefined && round.draft === undefined && round.choice === undefined &&
       (round.generation === null || game.filters.generations.includes(round.generation)) &&
       (round.type === null || !!round.generation && availableTypes(game).includes(round.type)) &&
       (round.result === null || eligiblePokemon(game).some((p) => p.id === round.result));
@@ -501,7 +593,9 @@ export function restoreChallengeGame(raw: string | null): Game {
         !challenge.mirror.participants.includes(game.currentId) || challenge.mirror.confirmed.includes(game.currentId))) return false;
     const choices = turnOptions(game).candidates;
     const pool = new Set(choices.map(({ id }) => id));
-    if (round.draft !== undefined) {
+    if (round.draftProgress !== undefined) {
+      if (!validDraftProgress(game)) return false;
+    } else if (round.draft !== undefined) {
       const size = draftSize(game);
       if (!size || !Array.isArray(round.draft) || !round.draft.length ||
           round.draft.length !== Math.min(size, draftGroups(choices, (pokemon) => draftIdentity(game, pokemon)).size) ||
