@@ -62,7 +62,7 @@ Em **Menu Pokémon → Modos de desafio**, escolha um cartão e confira o resumo
 | Modo | Como funciona |
 | --- | --- |
 | **Clássico** | Fluxo original com Inicial e Normal e todos os filtros existentes. |
-| **Draft** | O Inicial continua individual. No Normal, gire geração, tipo e Pokémon para sortear de dois a cinco candidatos, com padrão de três. |
+| **Draft** | O Inicial continua individual. No Normal, faça até três ciclos completos de geração, tipo e Pokémon. Cada ciclo registra um candidato diferente. |
 | **Monotype** | Cada equipe recebe um tipo fixo, manual ou sorteado, individual ou compartilhado. O tipo pode ser primário ou secundário; a roleta de tipo indica a atribuição fixa. |
 | **Rainbow** | Os tipos já usados ficam bloqueados por equipe. O padrão compara todos os tipos. A opção de tipos primários só compara o primeiro tipo de cada Pokémon. |
 | **Regional** | Fixa a geração de introdução de cada equipe. Permite escolher ou sortear, compartilhar a mesma geração ou evitar repetições. As variantes seguem sua própria geração de introdução quando habilitadas. |
@@ -73,7 +73,9 @@ Em **Menu Pokémon → Modos de desafio**, escolha um cartão e confira o resumo
 | **Nuzlocke** | O primeiro resultado válido da rodada é obrigatório. O descarte e a edição de filtros ficam bloqueados durante a rodada protegida. A configuração pode desligar os filtros de espécies repetidas. |
 | **Personalizado** | Combina regras compatíveis. Permite salvar, recuperar, editar, duplicar e excluir presets. |
 
-No **Draft**, abra a Pokédex pelos cartões se quiser comparar os dados. Clique em **Escolher**, depois em **Confirmar escolha** para iniciar a captura, e finalize com **Adicionar à equipe**. Recarregar mantém os candidatos e a seleção. Se houver menos opções que o número configurado, o Draft apresenta todas e informa a redução. Havendo filtro de espécies repetidas, cada número nacional recebe um bilhete e a forma é sorteada entre as formas elegíveis da espécie. Com esses filtros desligados, cada forma elegível recebe seu próprio bilhete. O sorteio é uniforme por identidade, sem reposição; BST serve apenas para consulta.
+No **Draft**, gire cada etapa manualmente ou use **Sortear automaticamente** para concluir todos os ciclos, inclusive após começar à mão. Cada nova geração e tipo volta a ser sorteada entre as combinações que ainda têm um Pokémon elegível. Geração e tipo podem se repetir. O jogo sorteia uniformemente a geração, depois o tipo daquela geração e então a identidade dentro da combinação. Com filtros de espécies repetidas, o número nacional recebe um bilhete e a forma elegível é sorteada dentro dele. Com esses filtros desligados, cada forma recebe um bilhete. O sorteio hierárquico não é uniforme sobre o catálogo global. BST serve apenas para consulta.
+
+A rodada para ao obter três candidatos ou esgotar os elegíveis. Geração e tipo externos valem apenas para o candidato atual. Consulte a Pokédex, clique em **Escolher** e em **Confirmar escolha** para iniciar a captura. Finalize com **Adicionar à equipe** para passar a vez. Recarregar preserva os resultados já gravados e retoma o modo automático quando estava em execução. Listas salvas pela versão anterior podem ser concluídas com suas opções originais. O modo Inicial mantém seu sorteio individual.
 
 Os desafios aplicam os filtros gerais, as regras do modo e as restrições da equipe antes da seleção aleatória. Um inicial participa das restrições do desafio. Quando não houver inicial compatível, a abertura usa o Normal. No Mirror, a combinação permanece até a última equipe confirmar; uma rodada compartilhada sem opção pode ser encerrada mantendo as confirmações anteriores. Nos modos com atribuição fixa, configure o elenco antes de iniciar. Para mudar o tipo ou geração atribuídos, inicie outra dinâmica com a configuração desejada.
 
@@ -87,9 +89,9 @@ O sistema começa desativado. Em **Menu Pokémon → Itens e poderes especiais**
 
 | Item | Usos padrão | Quando e como usar |
 | --- | ---: | --- |
-| **Great Ball** | 2 | Depois da revelação Normal, sorteie uma alternativa e escolha qual resultado manter. No Draft, selecione qual candidato será substituído antes de confirmar. Uma segunda chance por rodada. |
+| **Great Ball** | 2 | Depois da revelação Normal, sorteie uma alternativa e escolha qual resultado manter. No Draft, selecione um candidato com alternativa elegível na combinação que o gerou. Uma segunda chance por rodada. |
 | **Master Ball** | 1 | Com geração e tipo definidos, pesquise e escolha qualquer elegível antes da revelação final, inclusive fora da lista apresentada pelo Draft. |
-| **Repel** | 1 | Vete uma identidade antes do giro de Pokémon ou do Draft. O conjunto precisa manter pelo menos um candidato. O veto expira ao concluir ou descartar a rodada. |
+| **Repel** | 1 | Vete uma identidade antes do giro de Pokémon ou do Draft. O conjunto precisa manter pelo menos um candidato. No Draft, o veto expira ao registrar o candidato atual. Fora dele, expira ao concluir ou descartar a rodada. |
 | **Poké Flute** | 1 | Depois da geração e antes de determinar o tipo, escolha entre os tipos que ainda têm candidatos. A roleta indica a escolha manual. |
 | **Town Map** | 1 | Antes de definir a geração, escolha uma geração com candidatos compatíveis com a rodada. |
 | **Link Cable** | 1 | Entre rodadas, ofereça um Pokémon confirmado em troca de outro. O destinatário aceita ou recusa no mesmo dispositivo. Só uma troca aceita consome o item. |

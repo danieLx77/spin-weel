@@ -64,19 +64,21 @@ test("Draft persiste o sorteio em andamento, consulta a Pokédex e confirma exat
   const page = await newPage(t);
   await selectChallenge(page, "Draft");
   await photo(config(page).locator(".pk-challenge-grid"), "m3-seletor-desafios.png");
-  await field(page, "Candidatos por rodada").selectOption("5");
   await action(page, "Iniciar Draft").click();
   assert.ok(await action(page, "Inicial").getAttribute("aria-pressed") === "true");
   await action(page, "Normal").click();
-  await manual(page, 1, "ghost");
-  assert.match(await page.locator(".pk-status").first().textContent(), /3 candidatos elegíveis/);
-  await action(page, "Girar pokémon").click();
-  await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key))?.round?.draft?.length === 3, gameKey);
-  await page.reload();
+  for (const [index, generation, type] of [[0, 1, "ghost"], [1, 2, "water"], [2, 1, "ghost"]]) {
+    await manual(page, generation, type);
+    await action(page, "Girar pokémon").click();
+    await page.waitForFunction(([key, count]) => JSON.parse(localStorage.getItem(key))?.round?.draftProgress?.candidates.length === count,
+      [gameKey, index + 1]);
+    await page.reload();
+  }
   const draft = page.locator(".pk-draft");
   await draft.waitFor();
-  assert.match(await draft.textContent(), /3 de 5/);
-  assert.deepEqual((await snapshot(page)).round.draft, ["gastly", "haunter", "gengar"]);
+  const candidates = (await snapshot(page)).round.draftProgress.candidates;
+  assert.deepEqual(candidates.map(({ generation, type }) => [generation, type]), [[1, "ghost"], [2, "water"], [1, "ghost"]]);
+  assert.equal(new Set(candidates.map(({ id }) => id)).size, 3);
   await draft.getByRole("button", { name: "Escolher Haunter" }).click();
   const pendingChoice = await snapshot(page);
   await action(page, "Editar treinador: Jogador 1").click();
@@ -110,7 +112,7 @@ test("Draft persiste o sorteio em andamento, consulta a Pokédex e confirma exat
   await accept(page).click();
   assert.deepEqual((await snapshot(page)).players[0].team.map(({ pokemonId }) => pokemonId), ["haunter"]);
   assert.equal((await snapshot(page)).currentId, "player-2");
-  assert.deepEqual((await snapshot(page)).history[0].challenge.draft, ["gastly", "haunter", "gengar"]);
+  assert.deepEqual((await snapshot(page)).history[0].challenge.draft, candidates.map(({ id }) => id));
   await action(page, "Desfazer última confirmação").click();
   assert.equal((await snapshot(page)).round.result, "haunter");
   assert.equal((await snapshot(page)).history.length, 0);
