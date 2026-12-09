@@ -48,7 +48,7 @@ export function PokemonChallenges(props: {
   const method = [["random", "Sortear"], ["manual", "Escolher"]] as const;
   const over = () => props.game.players.map(({ name }) => name).join(", ");
   const activeRules = () => [
-    settings().draft ? `Draft de ${settings().draft} candidatos no Normal` : "",
+    settings().draft ? "Draft de até três candidatos no Normal" : "",
     settings().monotype ? `Tipo fixo ${settings().sameType ? "compartilhado" : "por equipe"}` : "",
     settings().rainbow === "all" ? "Todos os tipos exclusivos" : settings().rainbow === "primary" ? "Tipos primários exclusivos" : "",
     settings().regional ? `Geração fixa ${settings().sameGeneration ? "compartilhada" : "por equipe"}` : "",
@@ -112,10 +112,6 @@ export function PokemonChallenges(props: {
               </div>
             </Show>
             <div class="pk-challenge-config-line">
-              <Show when={settings().draft > 0}>
-                <Choice label="Candidatos por rodada" value={settings().draft}
-                  options={[2, 3, 4, 5].map((n) => [n, String(n)] as const)} set={(value) => set("draft", Number(value))} />
-              </Show>
               <Show when={custom() || selected() === "rainbow"}>
                 <Choice label="Bloqueio de tipos" value={settings().rainbow}
                   options={[...(custom() ? [["off", "Sem bloqueio"]] as const : []), ["all", "Todos os tipos"], ["primary", "Somente primários"]]}

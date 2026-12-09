@@ -139,16 +139,19 @@ test("Great Ball no Draft e Master Ball com pesquisa, Pokédex e confirmação o
   const page = await newPage(t);
   await enable(page);
   await challenge(page, "Draft");
-  await page.getByRole("combobox", { name: "Candidatos por rodada" }).selectOption("2");
   await button(page, "Iniciar Draft").click();
   await button(page, "Normal").click();
-  await manual(page, 1, "ghost");
-  await button(page, "Girar pokémon").click();
+  for (const [generation, type] of [[1, "ghost"], [2, "water"], [1, "ghost"]]) {
+    await manual(page, generation, type);
+    await button(page, "Girar pokémon").click();
+  }
   await page.locator(".pk-draft").waitFor();
   await use(page, "Great Ball");
   await button(panel(page, "Great Ball"), "Selecionar Gastly").click();
   await button(panel(page, "Great Ball"), "Confirmar uso").click();
-  assert.deepEqual((await snapshot(page)).round.draft, ["gengar", "haunter"]);
+  const replacement = (await snapshot(page)).round.draft;
+  assert.equal(replacement[0], "gengar");
+  assert.equal(replacement[2], "haunter");
   await use(page, "Master Ball");
   await page.keyboard.press("Escape");
   await panel(page, "Master Ball").waitFor({ state: "hidden" });
@@ -172,7 +175,7 @@ test("Great Ball no Draft e Master Ball com pesquisa, Pokédex e confirmação o
   await button(page, "Adicionar à equipe").click();
   const history = (await snapshot(page)).history[0];
   assert.equal(history.pokemonId, "gastly");
-  assert.deepEqual(history.challenge.draft, ["gengar", "haunter"]);
+  assert.deepEqual(history.challenge.draft, replacement);
   await page.context().setOffline(false);
 });
 
