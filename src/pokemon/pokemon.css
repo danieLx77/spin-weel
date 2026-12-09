@@ -321,9 +321,35 @@
 .pk-wheel-card[data-state="waiting"] .wheel-center .pk-ball {
   filter: saturate(.45);
 }
-.pk-wheel-card .is-spinning .wheel-center .pk-ball > span {
-  background: var(--pk-light);
-  box-shadow: 0 0 7px #fff;
+.pk-page {
+  --pk-led-deep: #a80926;
+  --pk-led-red: #ff1744;
+  --pk-led-peak: #ff526b;
+}
+.pk-page :is(.wheel-center, .pk-capture-ball) .pk-ball > span {
+  position: relative;
+}
+.pk-page :is(.wheel-center, .pk-capture-ball) .pk-ball > span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at 45% 38%, var(--pk-led-peak), var(--pk-led-red) 55%, var(--pk-led-deep));
+  box-shadow: 0 0 .18em .04em color-mix(in srgb, var(--pk-led-red) 60%, transparent);
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+.pk-wheel-card .is-spinning .wheel-center .pk-ball > span::after {
+  opacity: 1;
+}
+.pk-capture-ball .pk-ball > span::after {
+  animation: pk-capture-led var(--capture-time) ease-in-out both;
+}
+@keyframes pk-capture-led {
+  0%, 100% { opacity: 0; }
+  16%, 41%, 61% { opacity: .78; }
+  29%, 49%, 89% { opacity: 1; }
+  69% { opacity: .9; }
 }
 .pk-wheel-card[data-state="complete"] .wheel-center .pk-ball > span {
   background: #c8f3d9;
@@ -430,7 +456,7 @@
   width: 86px;
   aspect-ratio: 1;
   border-radius: 50%;
-  border: 2px solid var(--pk-accent);
+  border: 2px solid var(--pk-led-red);
   animation: pk-caught var(--capture-time) ease-out both;
 }
 .pk-capture-ball {
@@ -450,7 +476,7 @@
 }
 @keyframes pk-caught {
   0%, 83% { opacity: 0; transform: scale(.65); }
-  87% { opacity: .68; }
+  89% { opacity: .44; }
   100% { opacity: 0; transform: scale(1.25); }
 }
 @keyframes pk-appear {
@@ -462,6 +488,12 @@
   .pk-reveal-controls { gap: 5px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .pk-page :is(.wheel-center, .pk-capture-ball) .pk-ball > span::after {
+    animation: none;
+    transition: none;
+  }
+  .pk-page .pk-capture-ball .pk-ball > span::after { opacity: 1; }
+  .pk-page .pk-capture-ring { opacity: 0; }
   .pk-page :is(.wheel-center, .wheel-frame, .pk-capture-ball, .pk-capture-ring, .pk-reveal-content) {
     animation: none;
     transition: none;
