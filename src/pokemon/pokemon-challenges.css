@@ -32,6 +32,11 @@
   font-size: 17px;
 }
 .pk-challenge-option:hover .pk-challenge-card { background: var(--pk-hover); }
+.pk-manual-option { text-align: start; cursor: pointer; }
+.pk-manual-option:hover:not(:disabled) { background: #fdf7fa; }
+.pk-manual-option:disabled { cursor: default; }
+.pk-manual-team { display: grid; gap: 12px; }
+.pk-manual-team .pk-draft-card { min-width: 0; }
 .pk-challenge-option input:focus-visible + .pk-challenge-card { outline: 2px solid var(--pk-region-accent); outline-offset: 2px; }
 .pk-challenge-option input:checked + .pk-challenge-card, .pk-draft-selected {
   border-color: var(--pk-region-accent);

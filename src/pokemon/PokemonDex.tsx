@@ -8,7 +8,11 @@ import { cacheLoadedFeatures } from "../offline-feature";
 import detailsUrl from "./dex-details.json?url";
 import "./pokemon-dex.css";
 
-export type DexRequest = { pokemon?: Pokemon; candidates?: readonly Pokemon[] };
+export type DexRequest = {
+  pokemon?: Pokemon;
+  candidates?: readonly Pokemon[];
+  choose?: (pokemon: Pokemon) => void;
+};
 const PAGE_SIZE = 24;
 
 type Choice = readonly [value: string, label: string];
@@ -96,7 +100,8 @@ export default function PokemonDex(props: { request: DexRequest; viewport: HTMLD
     <div class="dex-body">
       <Show when={active()} keyed fallback={
         <div class="dex-catalog">
-          <h3 tabindex="-1" ref={listHeading}>{props.request.candidates ? "Candidatos da rodada" : "Catálogo nacional"}</h3>
+          <h3 tabindex="-1" ref={listHeading}>{props.request.choose ? "Escolha um Pokémon para a equipe" :
+            props.request.candidates ? "Candidatos da rodada" : "Catálogo nacional"}</h3>
           <div class="dex-search">
             <label><span>Buscar Pokémon</span>
               <input type="search" ref={search} value={filters().search} placeholder="Nome, número ou ID da forma"
@@ -133,7 +138,7 @@ export default function PokemonDex(props: { request: DexRequest; viewport: HTMLD
             <For each={cards()}>{(pokemon) => (
               <li><button class="dex-card" type="button" data-dex-card={pokemon.id}
                 style={{ "--dex-type": types[pokemon.types[0]].color }}
-                onClick={() => open(pokemon)}>
+                onClick={() => props.request.choose ? props.request.choose(pokemon) : open(pokemon)}>
                 <PokemonCard pokemon={pokemon} showBST />
               </button></li>
             )}</For>

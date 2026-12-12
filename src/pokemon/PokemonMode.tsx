@@ -256,6 +256,29 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
   const [menuOpen, setMenuOpen] = createSignal(false);
   let station!: HTMLElement;
   const [notice, setNotice] = createSignal(recoveredCycle ? "A combinação ficou indisponível. Retome o candidato pela etapa indicada." : "");
+  const [manualPlayer, setManualPlayer] = createSignal<Player>({ id: "manual", name: "Equipe manual", team: [] });
+  const [manualOpen, setManualOpen] = createSignal(false);
+  let manualDialog!: HTMLDialogElement;
+  let manualOpener: HTMLButtonElement | undefined;
+  let manualAdd!: HTMLButtonElement;
+  let manualHeading!: HTMLHeadingElement;
+  function openManualTeam(opener: HTMLButtonElement) {
+    manualOpener = opener;
+    setManualOpen(true);
+    manualDialog.showModal();
+    manualDialog.scrollTop = 0;
+  }
+  function closeManualTeam() {
+    setManualOpen(false);
+    manualOpener?.focus({ preventScroll: true });
+    manualOpener = undefined;
+  }
+  function chooseManualPokemon(pokemon: Pokemon) {
+    setManualPlayer((player) => player.team.length >= MAX_TEAM_SIZE ? player : {
+      ...player, team: [...player.team, { drawId: crypto.randomUUID(), pokemonId: pokemon.id }],
+    });
+    dexDialog.close();
+  }
   const [analysisId, setAnalysisId] = createSignal<string>();
   const analyzedPlayer = createMemo(() => game().players.find(({ id }) => id === analysisId()));
   let analysisDialog!: HTMLDialogElement;
@@ -308,7 +331,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
     setDexRequest(undefined);
     const opener = dexOpener;
     dexOpener = undefined;
-    opener?.focus({ preventScroll: true });
+    (opener === manualAdd && manualAdd.disabled ? manualHeading : opener)?.focus({ preventScroll: true });
   }
   const openDexEntry = (pokemon: Pokemon, opener: HTMLButtonElement) => openDex({ pokemon }, opener);
   const handles: Partial<Record<WheelStep, WheelHandle>> = {};
@@ -1014,7 +1037,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
 
       <PokemonMenu ref={(el) => menu = el} closed={() => setMenuOpen(false)} sections={{
         challenge: <PokemonChallenges game={game()} disabled={locked()} presets={presets()} presetsError={presetsError()}
-          save={updatePresets} start={(...args) => {
+          save={updatePresets} openManualTeam={openManualTeam} start={(...args) => {
             if (!launch(...args)) return false;
             menu.close();
             return true;
@@ -1086,6 +1109,46 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
         select={(id) => { const active = operation(); if (active) update(selectPower(game(), active.id, id)); }}
         setTrade={(key, id) => { const active = operation(); if (active) update(setTradeSelection(game(), active.id, key, id)); }}
         openDex={openDexEntry} closed={closePower} />
+      <dialog ref={manualDialog} class="pk-dex pk-analysis-dialog" aria-labelledby="manual-team-title" onClose={closeManualTeam}>
+        <header class="dex-shell-header">
+          <h2 id="manual-team-title" ref={manualHeading} tabindex="-1">Equipe manual</h2>
+          <button class="secondary-button" autofocus onClick={() => manualDialog.close()}>Fechar equipe manual</button>
+        </header>
+        <Show when={manualOpen()}>
+          <section class="dex-body pk-manual-team" aria-label="Montagem da equipe">
+            <div class="pk-actions">
+              <button ref={manualAdd} class="secondary-button" aria-haspopup="dialog"
+                disabled={manualPlayer().team.length >= MAX_TEAM_SIZE}
+                onClick={(event) => openDex({ choose: chooseManualPokemon }, event.currentTarget)}>Adicionar Pokémon</button>
+              <span role="status">{manualPlayer().team.length} de {MAX_TEAM_SIZE} Pokémon</span>
+            </div>
+            <Show when={manualPlayer().team.length} fallback={<p>Adicione um Pokémon para ver a análise da equipe.</p>}>
+              <ul class="pk-draft-grid">
+                <For each={manualPlayer().team}>{(member) => {
+                  const pokemon = byPokemonId.get(member.pokemonId)!;
+                  return <li class="pk-draft-card">
+                    <PokemonCard pokemon={pokemon} showBST />
+                    <div class="pk-actions">
+                      <button class="secondary-button" aria-haspopup="dialog" aria-label={`Ver ficha de ${pokemon.name}`}
+                        onClick={(event) => openDexEntry(pokemon, event.currentTarget)}>Ver ficha</button>
+                      <button class="secondary-button" aria-label={`Remover ${pokemon.name}`} onClick={() => {
+                        setManualPlayer((player) => ({ ...player, team: player.team.filter((entry) => entry !== member) }));
+                        manualAdd.focus();
+                      }}>Remover</button>
+                    </div>
+                  </li>;
+                }}</For>
+              </ul>
+              <ErrorBoundary fallback={<p role="alert">Análise indisponível. Abra o painel com conexão para preparar o acesso offline.</p>}>
+                <Suspense fallback={<p role="status">Calculando a análise…</p>}>
+                  <PokemonTeamAnalysis player={manualPlayer()} players={[manualPlayer()]} capacity={MAX_TEAM_SIZE}
+                    openDex={openDexEntry} profile={(target) => trainerFor(game(), target)} />
+                </Suspense>
+              </ErrorBoundary>
+            </Show>
+          </section>
+        </Show>
+      </dialog>
       <dialog ref={analysisDialog} class="pk-dex pk-analysis-dialog" aria-labelledby="analysis-title" onClose={closeAnalysis}>
         <header class="dex-shell-header">
           <h2 id="analysis-title">Análise de equipe<Show when={analyzedPlayer()}> · <TrainerIdentity name={analyzedPlayer()!.name} profile={trainerFor(game(), analyzedPlayer())} /></Show></h2>
@@ -1118,7 +1181,7 @@ export default function PokemonMode(props: { close: () => void; globalSound: boo
       </dialog>
       <dialog ref={dexDialog} id="pk-dex-dialog" class="pk-dex" aria-labelledby="dex-title" onClose={closeDex}>
         <header class="dex-shell-header">
-          <h2 id="dex-title"><BallMark theme="poke" />Pokédex</h2>
+          <h2 id="dex-title"><BallMark theme="poke" />{dexRequest()?.choose ? "Adicionar Pokémon" : "Pokédex"}</h2>
           <button class="secondary-button" autofocus onClick={() => dexDialog.close()}>Fechar Pokédex</button>
         </header>
         <Show when={dexRequest()} keyed>{(request) => (

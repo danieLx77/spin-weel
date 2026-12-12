@@ -278,3 +278,31 @@ test("análise funciona offline após carregamento e a matriz rola dentro do di�
   assert.match(await panel(page).getByRole("heading", { name: /^Maior BST/ }).textContent(), /680/);
   await page.context().setOffline(false);
 });
+
+test("equipe manual reutiliza a Pokédex e a análise sem alterar a dinâmica", async (t) => {
+  const page = await openPage(t, { viewport: { width: 390, height: 844 } });
+  const saved = await snapshot(page);
+  await button(page, "Menu Pokémon").click();
+  await page.getByText("Modos de desafio", { exact: true }).click();
+  const launcher = page.getByRole("button", { name: /Equipe manual/ });
+  await launcher.click();
+  const team = page.getByRole("dialog", { name: "Equipe manual" });
+  const add = button(team, "Adicionar Pokémon");
+  await add.click();
+  const picker = page.getByRole("dialog", { name: "Adicionar Pokémon" });
+  await picker.getByRole("searchbox", { name: "Buscar Pokémon" }).fill("Pikachu");
+  await picker.getByRole("button", { name: /^Pikachu #0025/ }).first().click();
+  await team.getByRole("status").filter({ hasText: "1 de 30" }).waitFor();
+  await team.getByRole("tab", { name: "Atributos" }).click();
+  assert.match(await team.getByRole("tabpanel").textContent(), /Velocidade/);
+  await team.getByRole("tab", { name: "Defesa" }).click();
+  assert.match(await team.getByRole("tabpanel").textContent(), /Terra/);
+  await button(team, "Ver ficha de Pikachu").click();
+  await page.getByRole("dialog", { name: "Pokédex" }).getByRole("heading", { name: "Pikachu", exact: true }).waitFor();
+  await button(page, "Fechar Pokédex").click();
+  await button(team, "Fechar equipe manual").click();
+  await launcher.click();
+  await button(team, "Remover Pikachu").click();
+  await team.getByText("Adicione um Pokémon para ver a análise da equipe.").waitFor();
+  assert.equal(await snapshot(page), saved);
+});

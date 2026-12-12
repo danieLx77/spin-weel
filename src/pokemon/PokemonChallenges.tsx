@@ -33,6 +33,7 @@ function Choice(props: {
 export function PokemonChallenges(props: {
   game: Game; disabled: boolean; presets: ChallengePreset[]; presetsError: string;
   save: (presets: ChallengePreset[]) => boolean;
+  openManualTeam: (opener: HTMLButtonElement) => void;
   start: (id: ChallengeId, settings: ChallengeSettings, powers?: PowerConfig) => boolean;
 }) {
   const [selected, select] = createSignal<ChallengeId>(props.game.challenge?.id ?? "classic");
@@ -97,6 +98,12 @@ export function PokemonChallenges(props: {
               </span>
             </label>
           )}</For>
+          <button type="button" class="pk-challenge-card pk-manual-option" aria-haspopup="dialog"
+            onClick={(event) => props.openManualTeam(event.currentTarget)}>
+            <span aria-hidden="true" class="pk-challenge-icon">✎</span>
+            <strong>Equipe manual</strong>
+            <span>Escolha os Pokémon e analise a equipe.</span>
+          </button>
         </div>
         <Show when={selected() !== "classic"}>
           <fieldset class="pk-challenge-fields">
